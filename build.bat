@@ -92,7 +92,7 @@ echo     OK - %QT_PREFIX%
 
 rem ---------------------------------------------------------- 4. Configurar
 call :step "4/6" "A configurar o projeto"
-cmake -S "%~dp0." -B "%BUILD_DIR%" -G "Visual Studio 17 2022" -A x64 -DCMAKE_PREFIX_PATH="%QT_PREFIX%" -DVYTRIX_BUILD_TESTS=ON -DVYTRIX_UPDATE_MANIFEST_URL="%VYTRIX_UPDATE_MANIFEST_URL%" -DVYTRIX_UPDATE_SIGNER_SUBJECT="%VYTRIX_UPDATE_SIGNER_SUBJECT%"
+cmake -S "%~dp0." -B "%BUILD_DIR%" -G "Visual Studio 17 2022" -A x64 -DCMAKE_PREFIX_PATH="%QT_PREFIX%" -DVYTRIX_BUILD_TESTS=ON
 if errorlevel 1 goto :fail_build
 
 rem ---------------------------------------------------------- 5. Compilar
