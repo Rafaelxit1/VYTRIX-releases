@@ -1,0 +1,79 @@
+name: Release
+
+# Publica uma GitHub Release quando é enviada uma tag vX.Y.Z (ou vX.Y.Z-beta.1 para pre-release).
+# Nada é publicado se a compilação, os testes ou a validação do pacote falharem.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verificar que a tag corresponde à versão do projeto
+        shell: bash
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          cmake_ver=$(grep -oP 'project\(VYTRIX VERSION \K[0-9]+\.[0-9]+\.[0-9]+' CMakeLists.txt)
+          base="${tag%%-*}"
+          if [ "$base" != "$cmake_ver" ]; then
+            echo "A tag ($GITHUB_REF_NAME) não corresponde à versão em CMakeLists.txt ($cmake_ver)."; exit 1
+          fi
+          echo "VERSION=$tag" >> "$GITHUB_ENV"
+          case "$tag" in *-*) echo "PRERELEASE=true" >> "$GITHUB_ENV" ;; *) echo "PRERELEASE=false" >> "$GITHUB_ENV" ;; esac
+
+      - name: Qt 6
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.8.1"
+          arch: win64_msvc2022_64
+          cache: true
+
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Compilar
+        shell: cmd
+        run: |
+          cmake -S . -B Build -G Ninja -DCMAKE_BUILD_TYPE=Release -DVYTRIX_BUILD_TESTS=ON
+          cmake --build Build --config Release
+
+      - name: Testes
+        shell: cmd
+        run: ctest --test-dir Build --output-on-failure
+
+      - name: Organizar a distribuição
+        shell: pwsh
+        run: |
+          $dist = "Dist/VYTRIX"
+          New-Item -ItemType Directory -Force $dist | Out-Null
+          foreach ($f in "VYTRIX.exe","VytrixService.exe","VytrixRecovery.exe","VYTRIXUpdater.exe") {
+            Copy-Item "Build/$f" $dist
+          }
+          if (Test-Path Assets) { Copy-Item Assets "$dist/Assets" -Recurse }
+          windeployqt --release --compiler-runtime --no-translations --qmldir UI "$dist/VYTRIX.exe"
+          $sql = Join-Path $env:QT_ROOT_DIR "plugins/sqldrivers/qsqlite.dll"
+          if (Test-Path $sql) { New-Item -ItemType Directory -Force "$dist/sqldrivers" | Out-Null; Copy-Item $sql "$dist/sqldrivers" }
+
+      - name: Gerar pacote e manifesto
+        shell: bash
+        run: |
+          git log -1 --pretty=%B > notes.md
+          python Tools/make_release_package.py --dist Dist/VYTRIX --version "$VERSION" --out Dist/Release --notes-file notes.md
+          cat Dist/Release/release-manifest.json
+
+      - name: Publicar a Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=""
+          if [ "$PRERELEASE" = "true" ]; then flags="--prerelease"; fi
+          gh release create "$GITHUB_REF_NAME" Dist/Release/VYTRIX-win-x64.zip Dist/Release/release-manifest.json \
+            --title "VYTRIX $GITHUB_REF_NAME" --notes-file notes.md $flags

@@ -1,0 +1,53 @@
+# Lista de todos os ficheiros QML do módulo Vytrix.UI.
+# Quando criares um ficheiro QML novo, acrescenta-o aqui.
+set(VYTRIX_QML_FILES
+    UI/Themes/Theme.qml
+    UI/Components/GlassCard.qml
+    UI/Components/GlassToggle.qml
+    UI/Components/GlassSlider.qml
+    UI/Components/SidebarButton.qml
+    UI/Components/WindowButton.qml
+    UI/Components/StatCard.qml
+    UI/Components/Sparkline.qml
+    UI/Components/MetricCard.qml
+    UI/Components/SettingRow.qml
+    UI/Components/NotificationToast.qml
+    UI/Windows/Main.qml
+    UI/Windows/CommandPalette.qml
+    UI/Windows/OverlayWindow.qml
+    UI/Windows/TitleBar.qml
+    UI/Windows/UpdateOverlay.qml
+    UI/Windows/ResizeEdges.qml
+    UI/Windows/Sidebar.qml
+    UI/Windows/IntroOverlay.qml
+    UI/Windows/PageBase.qml
+    UI/Windows/PlaceholderPage.qml
+    UI/Windows/DashboardPage.qml
+    UI/Windows/TweaksPage.qml
+    UI/Windows/RestoreCenterPage.qml
+    UI/Windows/TabbedHub.qml
+    UI/Windows/MaintenancePage.qml
+    UI/Windows/SystemPage.qml
+    UI/Windows/ServicesPanel.qml
+    UI/Windows/NetworkPage.qml
+    UI/Windows/DnsPage.qml
+    UI/Windows/GameAgentPage.qml
+    UI/Components/RiskChip.qml
+    UI/Components/Banner.qml
+    UI/Components/GlassScrollBar.qml
+    UI/Components/EmptyState.qml
+    UI/Components/SectionHeader.qml
+    UI/Components/GlassButton.qml
+    UI/Components/Segmented.qml
+    UI/Components/TweakCard.qml
+    UI/Windows/SettingsPage.qml
+    UI/Windows/ConnectionsPage.qml
+    UI/Windows/RamPage.qml
+    UI/Components/InputBox.qml
+    UI/Components/HelpTip.qml
+    UI/Components/StatTile.qml
+    UI/Components/RttChart.qml
+    UI/Components/RouteSettingControl.qml
+    UI/Components/NetworkRoutingRows.qml
+    UI/Windows/GamingRoutePage.qml
+)

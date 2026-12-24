@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "updated": "2026-12-20",
+  "note": "Catálogo editável dos resolvers medidos no benchmark. Aplicar DNS continua limitado aos fornecedores com política em Core/Network/NetworkPolicy.h. Confirmar os endereços na documentação oficial antes de cada release.",
+  "providers": [
+    { "id": "cloudflare", "name": "Cloudflare", "profile": "Standard",
+      "ipv4": ["1.1.1.1", "1.0.0.1"], "ipv6": ["2606:4700:4700::1111", "2606:4700:4700::1001"],
+      "source": "https://developers.cloudflare.com/1.1.1.1/ip-addresses/" },
+    { "id": "google", "name": "Google", "profile": "Public DNS",
+      "ipv4": ["8.8.8.8", "8.8.4.4"], "ipv6": ["2001:4860:4860::8888", "2001:4860:4860::8844"],
+      "source": "https://developers.google.com/speed/public-dns/docs/using" },
+    { "id": "quad9", "name": "Quad9", "profile": "Secure (bloqueia domínios maliciosos)",
+      "ipv4": ["9.9.9.9", "149.112.112.112"], "ipv6": ["2620:fe::fe", "2620:fe::9"],
+      "source": "https://quad9.net/service/service-addresses-and-features/" }
+  ]
+}

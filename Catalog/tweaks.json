@@ -1,0 +1,1668 @@
+{
+ "version": 2,
+ "tweaks": [
+  {
+   "id": "game.dvr_off",
+   "category": "Jogos",
+   "risk": "safe",
+   "evidence": "B",
+   "impacts": [
+    "fps",
+    "frametime"
+   ],
+   "title": "Desligar gravação em segundo plano (Game DVR)",
+   "description": "Desativa a captura automática do Xbox Game Bar enquanto jogas.",
+   "note": "Menos trabalho em segundo plano. O ganho de FPS varia: costuma ser pequeno.",
+   "reboot": false,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKCU",
+     "key": "System\\GameConfigStore",
+     "name": "GameDVR_Enabled",
+     "type": "dword",
+     "value": 0
+    },
+    {
+     "hive": "HKCU",
+     "key": "Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR",
+     "name": "AppCaptureEnabled",
+     "type": "dword",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "game.mode_on",
+   "category": "Jogos",
+   "risk": "safe",
+   "evidence": "B",
+   "impacts": [
+    "fps"
+   ],
+   "title": "Modo de Jogo do Windows ligado",
+   "description": "Garante que o Windows prioriza o jogo e evita atualizações/drivers a meio da sessão.",
+   "note": "Recomendado pela Microsoft. Efeito pequeno mas sem risco.",
+   "reboot": false,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKCU",
+     "key": "Software\\Microsoft\\GameBar",
+     "name": "AutoGameModeEnabled",
+     "type": "dword",
+     "value": 1
+    },
+    {
+     "hive": "HKCU",
+     "key": "Software\\Microsoft\\GameBar",
+     "name": "AllowAutoGameMode",
+     "type": "dword",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "game.gamebar_tips_off",
+   "category": "Jogos",
+   "risk": "safe",
+   "evidence": "C",
+   "impacts": [],
+   "title": "Silenciar painel e dicas do Game Bar",
+   "description": "Tira o painel de arranque e as dicas do Game Bar.",
+   "note": "Só reduz distrações. Não muda FPS.",
+   "reboot": false,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKCU",
+     "key": "Software\\Microsoft\\GameBar",
+     "name": "ShowStartupPanel",
+     "type": "dword",
+     "value": 0
+    },
+    {
+     "hive": "HKCU",
+     "key": "Software\\Microsoft\\GameBar",
+     "name": "UseNexusForGameBarEnabled",
+     "type": "dword",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "game.fso_off",
+   "category": "Jogos",
+   "risk": "medium",
+   "evidence": "C",
+   "impacts": [
+    "latency",
+    "frametime"
+   ],
+   "title": "Desligar otimizações de ecrã inteiro (FSO)",
+   "description": "Pede ao Windows para tratar os jogos como ecrã inteiro exclusivo clássico.",
+   "note": "Pode reduzir input lag e stutter em alguns jogos DX11/DX12; noutros não muda nada. Compara com o Benchmark antes de manter.",
+   "reboot": false,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKCU",
+     "key": "System\\GameConfigStore",
+     "name": "GameDVR_FSEBehaviorMode",
+     "type": "dword",
+     "value": 2
+    },
+    {
+     "hive": "HKCU",
+     "key": "System\\GameConfigStore",
+     "name": "GameDVR_HonorUserFSEBehaviorMode",
+     "type": "dword",
+     "value": 1
+    },
+    {
+     "hive": "HKCU",
+     "key": "System\\GameConfigStore",
+     "name": "GameDVR_DXGIHonorFSEWindowsCompatible",
+     "type": "dword",
+     "value": 1
+    },
+    {
+     "hive": "HKCU",
+     "key": "System\\GameConfigStore",
+     "name": "GameDVR_FSEBehavior",
+     "type": "dword",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "game.hags_on",
+   "category": "Jogos",
+   "risk": "medium",
+   "evidence": "B",
+   "impacts": [
+    "frametime",
+    "fps"
+   ],
+   "title": "Agendamento de GPU acelerado por hardware (HAGS)",
+   "description": "Deixa a placa gráfica gerir a própria memória de vídeo/filas.",
+   "note": "Necessário para Frame Generation (DLSS 3 / FSR 3) em muitas placas. Em algumas combinações piora o stutter: testa. Requer driver recente.",
+   "reboot": true,
+   "needs": {},
+   "sources": [
+    "https://devblogs.microsoft.com/directx/hardware-accelerated-gpu-scheduling/"
+   ],
+   "ops": [
+    {
+     "hive": "HKLM",
+     "key": "SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers",
+     "name": "HwSchMode",
+     "type": "dword",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "game.mmcss_games",
+   "category": "Jogos",
+   "risk": "medium",
+   "evidence": "C",
+   "impacts": [
+    "fps",
+    "frametime"
+   ],
+   "title": "Prioridade de multimédia para jogos (MMCSS)",
+   "description": "Sobe a prioridade e a categoria de escalonamento da tarefa 'Games'.",
+   "note": "Ajuda a manter o jogo à frente de processos de fundo. Efeito subtil, mais visível com o PC ocupado.",
+   "reboot": false,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKLM",
+     "key": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Games",
+     "name": "Priority",
+     "type": "dword",
+     "value": 6
+    },
+    {
+     "hive": "HKLM",
+     "key": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Games",
+     "name": "Scheduling Category",
+     "type": "sz",
+     "value": "High"
+    },
+    {
+     "hive": "HKLM",
+     "key": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Games",
+     "name": "SFIO Priority",
+     "type": "sz",
+     "value": "High"
+    },
+    {
+     "hive": "HKLM",
+     "key": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Games",
+     "name": "GPU Priority",
+     "type": "dword",
+     "value": 8
+    }
+   ]
+  },
+  {
+   "id": "game.responsiveness",
+   "category": "Jogos",
+   "risk": "medium",
+   "evidence": "C",
+   "impacts": [
+    "fps"
+   ],
+   "title": "Reservar menos CPU para tarefas de fundo",
+   "description": "Baixa a reserva de CPU do MMCSS para multimédia (de 20% para 10%).",
+   "note": "Pode dar mais fluidez em jogos que usam muito CPU. Pouco impacto no dia a dia.",
+   "reboot": false,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKLM",
+     "key": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile",
+     "name": "SystemResponsiveness",
+     "type": "dword",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "id": "game.prio_sep",
+   "category": "Jogos",
+   "risk": "medium",
+   "evidence": "C",
+   "impacts": [
+    "fps"
+   ],
+   "title": "Favorecer o programa em primeiro plano",
+   "description": "Ajusta o escalonador para dar fatias de CPU mais curtas e fixas à janela ativa.",
+   "note": "Valor 0x26 (38). O ganho é pequeno; se notares estranheza com apps em segundo plano, reverte.",
+   "reboot": false,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKLM",
+     "key": "SYSTEM\\CurrentControlSet\\Control\\PriorityControl",
+     "name": "Win32PrioritySeparation",
+     "type": "dword",
+     "value": 38
+    }
+   ]
+  },
+  {
+   "id": "game.mouse_accel_off",
+   "category": "Jogos",
+   "risk": "safe",
+   "evidence": "B",
+   "impacts": [
+    "input"
+   ],
+   "title": "Desligar aceleração do rato",
+   "description": "Movimento do rato 1:1 (ponteiro 'sem aceleração'), importante em FPS competitivos.",
+   "note": "Aplica-se ao iniciar sessão outra vez. Não altera a sensibilidade escolhida.",
+   "reboot": true,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKCU",
+     "key": "Control Panel\\Mouse",
+     "name": "MouseSpeed",
+     "type": "sz",
+     "value": "0"
+    },
+    {
+     "hive": "HKCU",
+     "key": "Control Panel\\Mouse",
+     "name": "MouseThreshold1",
+     "type": "sz",
+     "value": "0"
+    },
+    {
+     "hive": "HKCU",
+     "key": "Control Panel\\Mouse",
+     "name": "MouseThreshold2",
+     "type": "sz",
+     "value": "0"
+    }
+   ]
+  },
+  {
+   "id": "game.sticky_off",
+   "category": "Jogos",
+   "risk": "safe",
+   "evidence": "B",
+   "impacts": [
+    "input"
+   ],
+   "title": "Sem pop-up de Teclas de Aderência",
+   "description": "Impede que carregar 5x em Shift no jogo abra o aviso do Windows e minimize o jogo.",
+   "note": "Só tira o atalho/aviso; as funções de acessibilidade continuam disponíveis nas Definições.",
+   "reboot": false,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKCU",
+     "key": "Control Panel\\Accessibility\\StickyKeys",
+     "name": "Flags",
+     "type": "sz",
+     "value": "506"
+    },
+    {
+     "hive": "HKCU",
+     "key": "Control Panel\\Accessibility\\ToggleKeys",
+     "name": "Flags",
+     "type": "sz",
+     "value": "58"
+    },
+    {
+     "hive": "HKCU",
+     "key": "Control Panel\\Accessibility\\Keyboard Response",
+     "name": "Flags",
+     "type": "sz",
+     "value": "122"
+    }
+   ]
+  },
+  {
+   "id": "game.timer_res",
+   "category": "Jogos",
+   "risk": "medium",
+   "evidence": "B",
+   "impacts": [
+    "frametime",
+    "latency"
+   ],
+   "title": "Resolução de temporizador global",
+   "description": "Permite que o temporizador de alta resolução de um programa beneficie todos (Windows 11).",
+   "note": "Pode melhorar a consistência de frame pacing, mas aumenta ligeiramente o consumo em portáteis.",
+   "reboot": true,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKLM",
+     "key": "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\kernel",
+     "name": "GlobalTimerResolutionRequests",
+     "type": "dword",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "game.power_throttle_off",
+   "category": "Jogos",
+   "risk": "medium",
+   "evidence": "B",
+   "impacts": [
+    "fps",
+    "frametime",
+    "battery"
+   ],
+   "title": "Desligar 'Power Throttling'",
+   "description": "Impede o Windows de limitar processos em segundo plano para poupar energia.",
+   "note": "Mais consumo/calor em portáteis com bateria. Em desktop é seguro.",
+   "reboot": true,
+   "needs": {
+    "laptop": "no"
+   },
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKLM",
+     "key": "SYSTEM\\CurrentControlSet\\Control\\Power\\PowerThrottling",
+     "name": "PowerThrottlingOff",
+     "type": "dword",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "game.mpo_off",
+   "category": "Jogos",
+   "risk": "medium",
+   "evidence": "C",
+   "impacts": [
+    "frametime"
+   ],
+   "title": "Desligar Multiplane Overlay (MPO)",
+   "description": "Resolve em algumas placas NVIDIA/AMD stutter, ecrã preto ou flicker em jogos e vídeos.",
+   "note": "Só vale a pena se tens esses sintomas. Pode aumentar ligeiramente o consumo da GPU.",
+   "reboot": true,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKLM",
+     "key": "SOFTWARE\\Microsoft\\Windows\\Dwm",
+     "name": "OverlayTestMode",
+     "type": "dword",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "net.throttle_off",
+   "category": "Rede",
+   "risk": "medium",
+   "evidence": "C",
+   "impacts": [
+    "latency"
+   ],
+   "title": "Desligar o 'Network Throttling Index'",
+   "description": "Retira o limite de pacotes por milissegundo aplicado ao tráfego multimédia.",
+   "note": "Efeito medido em ping é pequeno ou nulo na maioria dos casos. Mantém-se reversível: usa o Monitor de Rede para comparar.",
+   "reboot": false,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKLM",
+     "key": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile",
+     "name": "NetworkThrottlingIndex",
+     "type": "dword",
+     "value": 4294967295
+    }
+   ]
+  },
+  {
+   "id": "net.timewait",
+   "category": "Rede",
+   "risk": "medium",
+   "evidence": "C",
+   "impacts": [
+    "latency"
+   ],
+   "title": "Libertar ligações TCP mais depressa",
+   "description": "Reduz o tempo de espera de ligações fechadas (TIME_WAIT) de 120 s para 30 s.",
+   "note": "Útil se abres/fechas muitas ligações. Não baixa o ping.",
+   "reboot": true,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKLM",
+     "key": "SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters",
+     "name": "TcpTimedWaitDelay",
+     "type": "dword",
+     "value": 30
+    }
+   ]
+  },
+  {
+   "id": "net.delivery_opt_off",
+   "category": "Rede",
+   "risk": "safe",
+   "evidence": "B",
+   "impacts": [
+    "latency"
+   ],
+   "title": "Windows Update sem partilhar upload (P2P)",
+   "description": "Impede que o PC envie atualizações a outros PCs pela tua ligação.",
+   "note": "Menos tráfego de upload em segundo plano, útil durante jogos online.",
+   "reboot": false,
+   "needs": {},
+   "sources": [
+    "https://learn.microsoft.com/windows/deployment/do/waas-delivery-optimization-reference"
+   ],
+   "ops": [
+    {
+     "hive": "HKLM",
+     "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization",
+     "name": "DODownloadMode",
+     "type": "dword",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "sys.fast_startup_off",
+   "category": "Sistema",
+   "risk": "safe",
+   "evidence": "B",
+   "impacts": [
+    "boot"
+   ],
+   "title": "Desligar Arranque Rápido",
+   "description": "Faz o 'Encerrar' desligar de verdade (limpa drivers e memória).",
+   "note": "O arranque pode ficar uns segundos mais lento, mas evita problemas acumulados.",
+   "reboot": true,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKLM",
+     "key": "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power",
+     "name": "HiberbootEnabled",
+     "type": "dword",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "sys.ntfs_lastaccess",
+   "category": "Sistema",
+   "risk": "safe",
+   "evidence": "B",
+   "impacts": [
+    "disk"
+   ],
+   "title": "NTFS: não gravar 'último acesso'",
+   "description": "Pára de escrever a data de último acesso em cada ficheiro lido.",
+   "note": "Menos escritas em disco. Alguns programas de backup antigos usam esse campo.",
+   "reboot": true,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKLM",
+     "key": "SYSTEM\\CurrentControlSet\\Control\\FileSystem",
+     "name": "NtfsDisableLastAccessUpdate",
+     "type": "dword",
+     "value": 2147483649
+    }
+   ]
+  },
+  {
+   "id": "sys.startup_delay_off",
+   "category": "Sistema",
+   "risk": "safe",
+   "evidence": "B",
+   "impacts": [
+    "boot"
+   ],
+   "title": "Sem atraso de arranque dos programas",
+   "description": "Remove o atraso artificial antes de arrancar os programas de início.",
+   "note": "O ambiente de trabalho fica utilizável mais cedo; tudo arranca ao mesmo tempo.",
+   "reboot": true,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKCU",
+     "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Serialize",
+     "name": "StartupDelayInMSec",
+     "type": "dword",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "sys.fast_shutdown",
+   "category": "Sistema",
+   "risk": "medium",
+   "evidence": "C",
+   "impacts": [
+    "boot"
+   ],
+   "title": "Encerramento mais rápido",
+   "description": "Fecha programas e serviços bloqueados em 2 s em vez de 5 s a 20 s.",
+   "note": "Pode perder dados de programas que estejam a gravar ao desligar. Guarda sempre o trabalho antes.",
+   "reboot": true,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKCU",
+     "key": "Control Panel\\Desktop",
+     "name": "AutoEndTasks",
+     "type": "sz",
+     "value": "1"
+    },
+    {
+     "hive": "HKCU",
+     "key": "Control Panel\\Desktop",
+     "name": "WaitToKillAppTimeout",
+     "type": "sz",
+     "value": "2000"
+    },
+    {
+     "hive": "HKCU",
+     "key": "Control Panel\\Desktop",
+     "name": "HungAppTimeout",
+     "type": "sz",
+     "value": "2000"
+    },
+    {
+     "hive": "HKLM",
+     "key": "SYSTEM\\CurrentControlSet\\Control",
+     "name": "WaitToKillServiceTimeout",
+     "type": "sz",
+     "value": "2000"
+    }
+   ]
+  },
+  {
+   "id": "sys.no_paging_exec",
+   "category": "Sistema",
+   "risk": "medium",
+   "evidence": "C",
+   "impacts": [
+    "fps"
+   ],
+   "title": "Manter o kernel sempre na RAM",
+   "description": "Impede o Windows de enviar partes do núcleo para o ficheiro de paginação.",
+   "note": "Recomendado só com 16 GB de RAM ou mais. Com pouca RAM piora.",
+   "reboot": true,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKLM",
+     "key": "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management",
+     "name": "DisablePagingExecutive",
+     "type": "dword",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "vis.animations_off",
+   "category": "Visual",
+   "risk": "safe",
+   "evidence": "B",
+   "impacts": [
+    "visual"
+   ],
+   "title": "Menos animações do Windows",
+   "description": "Desliga animações de minimizar/maximizar e da barra de tarefas.",
+   "note": "Interface mais rápida na perceção. Não afeta o FPS.",
+   "reboot": true,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKCU",
+     "key": "Control Panel\\Desktop\\WindowMetrics",
+     "name": "MinAnimate",
+     "type": "sz",
+     "value": "0"
+    },
+    {
+     "hive": "HKCU",
+     "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "TaskbarAnimations",
+     "type": "dword",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "vis.menu_delay",
+   "category": "Visual",
+   "risk": "safe",
+   "evidence": "B",
+   "impacts": [
+    "visual"
+   ],
+   "title": "Menus sem atraso",
+   "description": "Os menus abrem imediatamente (atraso 0 ms).",
+   "note": "Aplica-se ao iniciar sessão outra vez.",
+   "reboot": true,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKCU",
+     "key": "Control Panel\\Desktop",
+     "name": "MenuShowDelay",
+     "type": "sz",
+     "value": "0"
+    }
+   ]
+  },
+  {
+   "id": "vis.transparency_off",
+   "category": "Visual",
+   "risk": "safe",
+   "evidence": "B",
+   "impacts": [
+    "visual",
+    "fps"
+   ],
+   "title": "Desligar transparências do Windows",
+   "description": "Retira o efeito de vidro da barra de tarefas e do menu Iniciar.",
+   "note": "Poupa um pouco de GPU. Não afeta o VYTRIX.",
+   "reboot": false,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKCU",
+     "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+     "name": "EnableTransparency",
+     "type": "dword",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "priv.telemetry_min",
+   "category": "Privacidade",
+   "risk": "safe",
+   "evidence": "B",
+   "impacts": [
+    "privacy"
+   ],
+   "title": "Telemetria no mínimo",
+   "description": "Pede ao Windows o nível mais baixo de dados de diagnóstico.",
+   "note": "No Windows Home/Pro o mínimo possível é 'Necessário'; só em Enterprise/Education fica em zero.",
+   "reboot": false,
+   "needs": {},
+   "sources": [
+    "https://learn.microsoft.com/windows/privacy/configure-windows-diagnostic-data-in-your-organization"
+   ],
+   "ops": [
+    {
+     "hive": "HKLM",
+     "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection",
+     "name": "AllowTelemetry",
+     "type": "dword",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "priv.adid_off",
+   "category": "Privacidade",
+   "risk": "safe",
+   "evidence": "B",
+   "impacts": [
+    "privacy"
+   ],
+   "title": "Desligar ID de publicidade",
+   "description": "Impede apps de usarem um identificador para anúncios personalizados.",
+   "note": "Sem impacto no desempenho.",
+   "reboot": false,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKCU",
+     "key": "Software\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo",
+     "name": "Enabled",
+     "type": "dword",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "priv.suggestions_off",
+   "category": "Privacidade",
+   "risk": "safe",
+   "evidence": "B",
+   "impacts": [
+    "privacy"
+   ],
+   "title": "Sem sugestões e apps promovidas",
+   "description": "Tira as sugestões no menu Iniciar, ecrã de bloqueio e notificações.",
+   "note": "Menos ruído; não remove nada instalado.",
+   "reboot": false,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKCU",
+     "key": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+     "name": "SubscribedContent-338388Enabled",
+     "type": "dword",
+     "value": 0
+    },
+    {
+     "hive": "HKCU",
+     "key": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+     "name": "SubscribedContent-338389Enabled",
+     "type": "dword",
+     "value": 0
+    },
+    {
+     "hive": "HKCU",
+     "key": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+     "name": "SubscribedContent-353694Enabled",
+     "type": "dword",
+     "value": 0
+    },
+    {
+     "hive": "HKCU",
+     "key": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+     "name": "SubscribedContent-353696Enabled",
+     "type": "dword",
+     "value": 0
+    },
+    {
+     "hive": "HKCU",
+     "key": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+     "name": "SystemPaneSuggestionsEnabled",
+     "type": "dword",
+     "value": 0
+    },
+    {
+     "hive": "HKCU",
+     "key": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+     "name": "SoftLandingEnabled",
+     "type": "dword",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "priv.bing_off",
+   "category": "Privacidade",
+   "risk": "safe",
+   "evidence": "B",
+   "impacts": [
+    "privacy"
+   ],
+   "title": "Pesquisa do Iniciar só local",
+   "description": "A pesquisa do menu Iniciar deixa de enviar o que escreves ao Bing.",
+   "note": "Pesquisa mais rápida e privada.",
+   "reboot": false,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKCU",
+     "key": "Software\\Policies\\Microsoft\\Windows\\Explorer",
+     "name": "DisableSearchBoxSuggestions",
+     "type": "dword",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "priv.bgapps_off",
+   "category": "Privacidade",
+   "risk": "safe",
+   "evidence": "C",
+   "impacts": [
+    "privacy",
+    "boot"
+   ],
+   "title": "Impedir apps em segundo plano (Windows 10)",
+   "description": "Impede apps da Microsoft Store de correr em segundo plano.",
+   "note": "No Windows 11 a definição passou para cada app, por isso o efeito pode ser menor.",
+   "reboot": false,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKCU",
+     "key": "Software\\Microsoft\\Windows\\CurrentVersion\\BackgroundAccessApplications",
+     "name": "GlobalUserDisabled",
+     "type": "dword",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "priv.activity_off",
+   "category": "Privacidade",
+   "risk": "safe",
+   "evidence": "B",
+   "impacts": [
+    "privacy"
+   ],
+   "title": "Desligar histórico de atividade",
+   "description": "O Windows deixa de guardar e enviar o histórico de atividades.",
+   "note": "Sem impacto no desempenho; desaparece a linha cronológica.",
+   "reboot": false,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKLM",
+     "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+     "name": "PublishUserActivities",
+     "type": "dword",
+     "value": 0
+    },
+    {
+     "hive": "HKLM",
+     "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+     "name": "UploadUserActivities",
+     "type": "dword",
+     "value": 0
+    },
+    {
+     "hive": "HKLM",
+     "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+     "name": "EnableActivityFeed",
+     "type": "dword",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "priv.copilot_off",
+   "category": "Privacidade",
+   "risk": "safe",
+   "evidence": "C",
+   "impacts": [
+    "privacy"
+   ],
+   "title": "Desligar o Copilot do Windows",
+   "description": "Desativa o Copilot integrado no Windows.",
+   "note": "Em versões recentes a política pode ser ignorada; nesse caso o VYTRIX avisa na verificação do Windows.",
+   "reboot": false,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKCU",
+     "key": "Software\\Policies\\Microsoft\\Windows\\WindowsCopilot",
+     "name": "TurnOffWindowsCopilot",
+     "type": "dword",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "exp.mitigations_off",
+   "category": "Expert",
+   "risk": "expert",
+   "evidence": "B",
+   "impacts": [
+    "fps"
+   ],
+   "title": "Desligar mitigações Spectre/Meltdown",
+   "description": "Remove proteções do CPU contra ataques de canal lateral.",
+   "note": "RISCO DE SEGURANÇA: ganho de FPS em CPUs antigos (aprox. 1-5%), quase nulo em CPUs recentes. Só para PC de jogos sem dados sensíveis. Reverte-se desligando.",
+   "reboot": true,
+   "needs": {},
+   "sources": [
+    "https://support.microsoft.com/help/4072698"
+   ],
+   "ops": [
+    {
+     "hive": "HKLM",
+     "key": "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management",
+     "name": "FeatureSettingsOverride",
+     "type": "dword",
+     "value": 3
+    },
+    {
+     "hive": "HKLM",
+     "key": "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management",
+     "name": "FeatureSettingsOverrideMask",
+     "type": "dword",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "exp.vbs_off",
+   "category": "Expert",
+   "risk": "expert",
+   "evidence": "B",
+   "impacts": [
+    "fps"
+   ],
+   "title": "Desligar Isolamento do Núcleo (VBS/HVCI)",
+   "description": "Desativa a virtualização de segurança do Windows.",
+   "note": "RISCO DE SEGURANÇA: pode dar 5% a 10% de FPS em alguns jogos. Alguns jogos com anti-cheat exigem estas proteções ligadas (confirma antes). Pode estar bloqueado pela UEFI/política da empresa.",
+   "reboot": true,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKLM",
+     "key": "SYSTEM\\CurrentControlSet\\Control\\DeviceGuard",
+     "name": "EnableVirtualizationBasedSecurity",
+     "type": "dword",
+     "value": 0
+    },
+    {
+     "hive": "HKLM",
+     "key": "SYSTEM\\CurrentControlSet\\Control\\DeviceGuard\\Scenarios\\HypervisorEnforcedCodeIntegrity",
+     "name": "Enabled",
+     "type": "dword",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "exp.smartscreen_off",
+   "category": "Expert",
+   "risk": "expert",
+   "evidence": "B",
+   "impacts": [],
+   "title": "Desligar o SmartScreen",
+   "description": "Deixa de verificar programas e ficheiros descarregados.",
+   "note": "RISCO DE SEGURANÇA: perdes um aviso importante contra malware. Sem ganho de FPS: só evita atrasos ao abrir ficheiros.",
+   "reboot": false,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKLM",
+     "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+     "name": "EnableSmartScreen",
+     "type": "dword",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "sys.tdr_delay",
+   "category": "Sistema",
+   "risk": "medium",
+   "evidence": "B",
+   "impacts": [
+    "frametime"
+   ],
+   "title": "Mais tempo antes de reiniciar o driver gráfico (TDR)",
+   "description": "Dá 10 s (em vez de 2 s) ao driver da placa gráfica antes de o Windows o reiniciar.",
+   "note": "Evita alguns erros 'o driver deixou de responder' em cargas pesadas. NÃO aumenta FPS.",
+   "reboot": true,
+   "needs": {},
+   "sources": [
+    "https://learn.microsoft.com/windows-hardware/drivers/display/tdr-registry-keys"
+   ],
+   "ops": [
+    {
+     "hive": "HKLM",
+     "key": "SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers",
+     "name": "TdrDelay",
+     "type": "dword",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "id": "game.windowed_opt",
+   "category": "Jogos",
+   "risk": "medium",
+   "evidence": "B",
+   "impacts": [
+    "latency",
+    "frametime"
+   ],
+   "title": "Otimizações para jogos em janela",
+   "description": "Ativa a otimização do Windows para jogos DX10/11 em janela ou sem bordas (SwapEffect moderno).",
+   "note": "Pode baixar a latência em janela sem bordas. Substitui a string global de preferências gráficas (a anterior é reposta ao desligar).",
+   "reboot": false,
+   "needs": {
+    "minBuild": 19041
+   },
+   "sources": [
+    "https://devblogs.microsoft.com/directx/demystifying-full-screen-optimizations/"
+   ],
+   "ops": [
+    {
+     "hive": "HKCU",
+     "key": "Software\\Microsoft\\DirectX\\UserGpuPreferences",
+     "name": "DirectXUserGlobalSettings",
+     "type": "sz",
+     "value": "SwapEffectUpgradeEnable=1;"
+    }
+   ]
+  },
+  {
+   "id": "game.dvr_policy",
+   "category": "Jogos",
+   "risk": "safe",
+   "evidence": "B",
+   "impacts": [
+    "fps",
+    "frametime"
+   ],
+   "title": "Desligar o Game DVR para todos os utilizadores",
+   "description": "Política do sistema que impede a gravação em segundo plano em qualquer conta.",
+   "note": "Complementa o 'Game DVR' por utilizador. Sem risco.",
+   "reboot": false,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKLM",
+     "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\GameDVR",
+     "name": "AllowGameDVR",
+     "type": "dword",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "game.keyboard_repeat",
+   "category": "Jogos",
+   "risk": "safe",
+   "evidence": "C",
+   "impacts": [
+    "input"
+   ],
+   "title": "Teclado: repetição mais rápida",
+   "description": "Atraso mínimo e velocidade máxima de repetição das teclas.",
+   "note": "Útil no Windows e em jogos que usam a repetição do sistema. Aplica-se no novo login.",
+   "reboot": true,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKCU",
+     "key": "Control Panel\\Keyboard",
+     "name": "KeyboardDelay",
+     "type": "sz",
+     "value": "0"
+    },
+    {
+     "hive": "HKCU",
+     "key": "Control Panel\\Keyboard",
+     "name": "KeyboardSpeed",
+     "type": "sz",
+     "value": "31"
+    }
+   ]
+  },
+  {
+   "id": "net.prefer_ipv4",
+   "category": "Rede",
+   "risk": "medium",
+   "evidence": "B",
+   "impacts": [
+    "latency"
+   ],
+   "title": "Preferir IPv4 sobre IPv6",
+   "description": "Mantém o IPv6 ligado, mas o Windows tenta primeiro o IPv4.",
+   "note": "Ajuda quando a rota IPv6 do teu operador é lenta ou falha. Não baixa o ping se o IPv6 já funciona bem. Testa com o Monitor de Rede.",
+   "reboot": true,
+   "needs": {},
+   "sources": [
+    "https://learn.microsoft.com/troubleshoot/windows-server/networking/configure-ipv6-in-windows"
+   ],
+   "ops": [
+    {
+     "hive": "HKLM",
+     "key": "SYSTEM\\CurrentControlSet\\Services\\Tcpip6\\Parameters",
+     "name": "DisabledComponents",
+     "type": "dword",
+     "value": 32
+    }
+   ]
+  },
+  {
+   "id": "net.llmnr_off",
+   "category": "Rede",
+   "risk": "safe",
+   "evidence": "B",
+   "impacts": [
+    "privacy"
+   ],
+   "title": "Desligar LLMNR (resolução multicast)",
+   "description": "O Windows deixa de perguntar à rede local o nome de máquinas quando o DNS falha.",
+   "note": "Menos tráfego e menos exposição em redes públicas. Pode afetar nomes de PCs na rede local sem DNS.",
+   "reboot": false,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKLM",
+     "key": "SOFTWARE\\Policies\\Microsoft\\Windows NT\\DNSClient",
+     "name": "EnableMulticast",
+     "type": "dword",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "sys.wpbt_off",
+   "category": "Sistema",
+   "risk": "medium",
+   "evidence": "B",
+   "impacts": [
+    "boot",
+    "privacy"
+   ],
+   "title": "Bloquear software injetado pelo firmware (WPBT)",
+   "description": "Impede que o fabricante do PC instale programas no arranque do Windows a partir da BIOS/UEFI.",
+   "note": "Reduz bloatware 'persistente' em alguns portáteis. Pode desativar ferramentas do fabricante que dependam disto.",
+   "reboot": true,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKLM",
+     "key": "SYSTEM\\CurrentControlSet\\Control\\Session Manager",
+     "name": "DisableWpbtExecution",
+     "type": "dword",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "vis.file_ext",
+   "category": "Visual",
+   "risk": "safe",
+   "evidence": "B",
+   "impacts": [
+    "visual"
+   ],
+   "title": "Mostrar extensões dos ficheiros",
+   "description": "Mostra .exe, .pdf, .zip… no Explorador (mais seguro contra ficheiros disfarçados).",
+   "note": "Sem impacto no desempenho.",
+   "reboot": false,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKCU",
+     "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "HideFileExt",
+     "type": "dword",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "vis.thispc",
+   "category": "Visual",
+   "risk": "safe",
+   "evidence": "C",
+   "impacts": [
+    "visual"
+   ],
+   "title": "Explorador abre em 'Este PC'",
+   "description": "Em vez de 'Acesso rápido'.",
+   "note": "Conveniência.",
+   "reboot": false,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKCU",
+     "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "LaunchTo",
+     "type": "dword",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "priv.recall_off",
+   "category": "Privacidade",
+   "risk": "safe",
+   "evidence": "B",
+   "impacts": [
+    "privacy"
+   ],
+   "title": "Desligar Recall / análise de dados de IA",
+   "description": "Política que impede o Windows de guardar capturas e análise de atividade (Windows 11 24H2+).",
+   "note": "Só existe em versões recentes do Windows 11.",
+   "reboot": false,
+   "needs": {
+    "minBuild": 26100
+   },
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKLM",
+     "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI",
+     "name": "DisableAIDataAnalysis",
+     "type": "dword",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "priv.widgets_off",
+   "category": "Privacidade",
+   "risk": "safe",
+   "evidence": "B",
+   "impacts": [
+    "privacy",
+    "boot"
+   ],
+   "title": "Desligar Widgets e Notícias",
+   "description": "Remove o painel de Widgets (Windows 11) e o processo em segundo plano.",
+   "note": "Liberta um pouco de RAM e rede.",
+   "reboot": false,
+   "needs": {
+    "minBuild": 22000
+   },
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKLM",
+     "key": "SOFTWARE\\Policies\\Microsoft\\Dsh",
+     "name": "AllowNewsAndInterests",
+     "type": "dword",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "priv.tailored_off",
+   "category": "Privacidade",
+   "risk": "safe",
+   "evidence": "B",
+   "impacts": [
+    "privacy"
+   ],
+   "title": "Sem experiências personalizadas com dados de diagnóstico",
+   "description": "O Windows deixa de usar os dados de diagnóstico para dicas e anúncios.",
+   "note": "Sem impacto no desempenho.",
+   "reboot": false,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKCU",
+     "key": "Software\\Microsoft\\Windows\\CurrentVersion\\Privacy",
+     "name": "TailoredExperiencesWithDiagnosticDataEnabled",
+     "type": "dword",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "priv.inking_off",
+   "category": "Privacidade",
+   "risk": "safe",
+   "evidence": "C",
+   "impacts": [
+    "privacy"
+   ],
+   "title": "Não recolher o que escreves para personalização",
+   "description": "Desliga a recolha implícita de escrita e tinta.",
+   "note": "Pode piorar um pouco as sugestões de texto.",
+   "reboot": false,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKCU",
+     "key": "Software\\Microsoft\\InputPersonalization",
+     "name": "RestrictImplicitInkCollection",
+     "type": "dword",
+     "value": 1
+    },
+    {
+     "hive": "HKCU",
+     "key": "Software\\Microsoft\\InputPersonalization",
+     "name": "RestrictImplicitTextCollection",
+     "type": "dword",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "priv.wer_off",
+   "category": "Privacidade",
+   "risk": "safe",
+   "evidence": "C",
+   "impacts": [
+    "privacy",
+    "disk"
+   ],
+   "title": "Desligar relatórios de erros do Windows",
+   "description": "Deixa de enviar relatórios de falhas à Microsoft e de criar dumps ao fechar programas.",
+   "note": "Menos escrita em disco. Perdes o diagnóstico automático de crashes.",
+   "reboot": false,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKLM",
+     "key": "SOFTWARE\\Microsoft\\Windows\\Windows Error Reporting",
+     "name": "Disabled",
+     "type": "dword",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "priv.feedback_off",
+   "category": "Privacidade",
+   "risk": "safe",
+   "evidence": "C",
+   "impacts": [
+    "privacy"
+   ],
+   "title": "Sem pedidos de feedback do Windows",
+   "description": "O Windows deixa de pedir a tua opinião.",
+   "note": "Conveniência.",
+   "reboot": false,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKCU",
+     "key": "Software\\Microsoft\\Siuf\\Rules",
+     "name": "NumberOfSIUFInPeriod",
+     "type": "dword",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "priv.consumer_off",
+   "category": "Privacidade",
+   "risk": "safe",
+   "evidence": "B",
+   "impacts": [
+    "privacy"
+   ],
+   "title": "Sem apps promovidas instaladas automaticamente",
+   "description": "Política que impede o Windows de instalar jogos e apps patrocinadas (Pro/Enterprise).",
+   "note": "Em Home pode ser ignorada.",
+   "reboot": false,
+   "needs": {},
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKLM",
+     "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent",
+     "name": "DisableWindowsConsumerFeatures",
+     "type": "dword",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "nv.power_max",
+   "category": "NVIDIA",
+   "risk": "medium",
+   "evidence": "B",
+   "impacts": [
+    "fps",
+    "frametime",
+    "latency",
+    "battery"
+   ],
+   "title": "Gestão de energia: desempenho máximo",
+   "description": "A GPU mantém frequências altas em vez de baixar entre frames (perfil global do driver).",
+   "note": "Pode reduzir quebras de FPS em jogos com carga variável. Mais consumo, calor e ruído em repouso; em portáteis gasta bateria.",
+   "reboot": false,
+   "needs": {
+    "gpu": "nvidia"
+   },
+   "sources": [
+    "https://github.com/NVIDIA/nvapi"
+   ],
+   "ops": [
+    {
+     "hive": "NVDRS",
+     "key": "base",
+     "name": "1057EB71",
+     "type": "dword",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "nv.prerender_1",
+   "category": "NVIDIA",
+   "risk": "medium",
+   "evidence": "B",
+   "impacts": [
+    "latency",
+    "input"
+   ],
+   "title": "Latência baixa: 1 frame pré-renderizado",
+   "description": "Limita a fila de frames que a CPU prepara à frente da GPU (equivale a 'Low Latency Mode: On').",
+   "note": "Reduz latência quando a GPU está no limite. Jogos com NVIDIA Reflex já gerem isto sozinhos; pode baixar ligeiramente o FPS em jogos limitados pela CPU.",
+   "reboot": false,
+   "needs": {
+    "gpu": "nvidia"
+   },
+   "sources": [
+    "https://github.com/NVIDIA/nvapi"
+   ],
+   "ops": [
+    {
+     "hive": "NVDRS",
+     "key": "base",
+     "name": "007BA09E",
+     "type": "dword",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "nv.vsync_off",
+   "category": "NVIDIA",
+   "risk": "medium",
+   "evidence": "B",
+   "impacts": [
+    "latency",
+    "fps",
+    "input"
+   ],
+   "title": "V-Sync desligado (global)",
+   "description": "Força V-Sync desligado em todos os jogos, ignorando a escolha do jogo.",
+   "note": "Menor latência e FPS sem limite, mas com tearing (cortes na imagem). Com G-SYNC/FreeSync costuma ser melhor deixar ligado.",
+   "reboot": false,
+   "needs": {
+    "gpu": "nvidia"
+   },
+   "sources": [
+    "https://github.com/NVIDIA/nvapi"
+   ],
+   "ops": [
+    {
+     "hive": "NVDRS",
+     "key": "base",
+     "name": "00A879CF",
+     "type": "dword",
+     "value": 138504007
+    }
+   ]
+  },
+  {
+   "id": "nv.shader_cache",
+   "category": "NVIDIA",
+   "risk": "safe",
+   "evidence": "B",
+   "impacts": [
+    "frametime"
+   ],
+   "title": "Cache de shaders sem limite",
+   "description": "Deixa o driver guardar todos os shaders compilados em vez de apagar os mais antigos.",
+   "note": "Menos stutter ao voltar a jogos já jogados. Usa mais espaço em disco (normalmente alguns GB).",
+   "reboot": false,
+   "needs": {
+    "gpu": "nvidia"
+   },
+   "sources": [
+    "https://github.com/NVIDIA/nvapi"
+   ],
+   "ops": [
+    {
+     "hive": "NVDRS",
+     "key": "base",
+     "name": "00AC8497",
+     "type": "dword",
+     "value": 4294967295
+    }
+   ]
+  },
+  {
+   "id": "nv.ogl_threads",
+   "category": "NVIDIA",
+   "risk": "safe",
+   "evidence": "C",
+   "impacts": [
+    "fps"
+   ],
+   "title": "OpenGL: otimização por threads",
+   "description": "Ativa o uso de vários núcleos do CPU no driver OpenGL.",
+   "note": "Só afeta jogos/apps em OpenGL (ex.: Minecraft Java). Pode dar mais FPS ou nada.",
+   "reboot": false,
+   "needs": {
+    "gpu": "nvidia"
+   },
+   "sources": [
+    "https://github.com/NVIDIA/nvapi"
+   ],
+   "ops": [
+    {
+     "hive": "NVDRS",
+     "key": "base",
+     "name": "20C1221E",
+     "type": "dword",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "nv.texfilter_perf",
+   "category": "NVIDIA",
+   "risk": "medium",
+   "evidence": "C",
+   "impacts": [
+    "fps"
+   ],
+   "title": "Filtragem de texturas: alto desempenho",
+   "description": "Ativa as otimizações de filtragem anisotrópica e trilinear do driver.",
+   "note": "Pequeno ganho de FPS com perda mínima (por vezes visível) de qualidade de textura ao longe.",
+   "reboot": false,
+   "needs": {
+    "gpu": "nvidia"
+   },
+   "sources": [
+    "https://github.com/NVIDIA/nvapi"
+   ],
+   "ops": [
+    {
+     "hive": "NVDRS",
+     "key": "base",
+     "name": "00E73211",
+     "type": "dword",
+     "value": 1
+    },
+    {
+     "hive": "NVDRS",
+     "key": "base",
+     "name": "0084CD70",
+     "type": "dword",
+     "value": 1
+    },
+    {
+     "hive": "NVDRS",
+     "key": "base",
+     "name": "002ECAF2",
+     "type": "dword",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "nv.telemetry_off",
+   "category": "NVIDIA",
+   "risk": "safe",
+   "evidence": "C",
+   "impacts": [
+    "privacy"
+   ],
+   "title": "Telemetria NVIDIA desligada",
+   "description": "Desliga a recolha de dados de utilização do driver e do Painel de Controlo NVIDIA.",
+   "note": "Chaves usadas pela comunidade (evidência C). Um novo driver pode recriá-las: nesse caso o VYTRIX mostra 'Alterado'.",
+   "reboot": false,
+   "needs": {
+    "gpu": "nvidia"
+   },
+   "sources": [],
+   "ops": [
+    {
+     "hive": "HKLM",
+     "key": "SOFTWARE\\NVIDIA Corporation\\NvControlPanel2\\Client",
+     "name": "OptInOrOutPreference",
+     "type": "dword",
+     "value": 0
+    },
+    {
+     "hive": "HKLM",
+     "key": "SOFTWARE\\NVIDIA Corporation\\Global\\FTS",
+     "name": "EnableRID44231",
+     "type": "dword",
+     "value": 0
+    },
+    {
+     "hive": "HKLM",
+     "key": "SOFTWARE\\NVIDIA Corporation\\Global\\FTS",
+     "name": "EnableRID64640",
+     "type": "dword",
+     "value": 0
+    },
+    {
+     "hive": "HKLM",
+     "key": "SOFTWARE\\NVIDIA Corporation\\Global\\FTS",
+     "name": "EnableRID66610",
+     "type": "dword",
+     "value": 0
+    }
+   ]
+  }
+ ]
+}
