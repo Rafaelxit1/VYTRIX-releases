@@ -1,8 +1,13 @@
 #include "MemoryManager.h"
 
+#include "Memory/MemoryCleanPolicy.h"
+#include "Net/NetStats.h"
+#include "System/Elevation.h"
+
 #include <QDateTime>
 #include <QDir>
 #include <QDirIterator>
+#include <QFile>
 #include <QFileInfo>
 #include <QHash>
 #include <QSet>
@@ -13,8 +18,7 @@
 #include <map>
 #include <mutex>
 #include <set>
-
-#include "Net/NetStats.h"
+#include <vector>
 
 #ifdef _WIN32
 #  ifndef WIN32_LEAN_AND_MEAN
@@ -453,14 +457,122 @@ QVariantMap closeInstances(const QString &name, const QString &path, const QVari
     return out;
 }
 
+bool enablePrivilege(const wchar_t *name)
+{
+    HANDLE token = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &token))
+        return false;
+    TOKEN_PRIVILEGES tp{};
+    tp.PrivilegeCount = 1;
+    tp.Privileges[0].Attributes = SE_PRIVILEGE_ENABLED;
+    const bool lookup = LookupPrivilegeValueW(nullptr, name, &tp.Privileges[0].Luid);
+    const bool adjusted = lookup && AdjustTokenPrivileges(token, FALSE, &tp, sizeof(tp), nullptr, nullptr)
+                          && GetLastError() == ERROR_SUCCESS;
+    CloseHandle(token);
+    return adjusted;
+}
+
+// Esvazia a lista standby só com privilégios de administrador. Não termina processos.
+bool flushStandbyList()
+{
+    if (!enablePrivilege(SE_PROF_SINGLE_PROCESS_NAME)) return false;
+    using NtSetSystemInformationFn = LONG (NTAPI *)(ULONG, PVOID, ULONG);
+    const HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
+    if (!ntdll) return false;
+    const auto fn = reinterpret_cast<NtSetSystemInformationFn>(GetProcAddress(ntdll, "NtSetSystemInformation"));
+    if (!fn) return false;
+    constexpr ULONG kSystemMemoryListInformation = 80;
+    ULONG command = 4; // MemoryPurgeStandbyList
+    return fn(kSystemMemoryListInformation, &command, sizeof(command)) >= 0;
+}
+
+QVariantMap trimEligibleWorkingSets(const QStringList &exclusions)
+{
+    QVariantMap out;
+    MEMORYSTATUSEX before{};
+    before.dwLength = sizeof before;
+    GlobalMemoryStatusEx(&before);
+
+    std::vector<std::string> exclusionStd;
+    exclusionStd.reserve(static_cast<size_t>(exclusions.size()));
+    for (const QString &item : exclusions)
+        exclusionStd.push_back(item.toStdString());
+
+    const std::map<DWORD, QStringList> hosts = serviceHosts();
+    DWORD foregroundPid = 0;
+    if (HWND fg = GetForegroundWindow()) GetWindowThreadProcessId(fg, &foregroundPid);
+
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snap == INVALID_HANDLE_VALUE) {
+        out.insert(QStringLiteral("ok"), false);
+        out.insert(QStringLiteral("error"), QStringLiteral("Não foi possível enumerar os processos (erro %1).").arg(GetLastError()));
+        return out;
+    }
+
+    int trimmed = 0, skipped = 0, failed = 0;
+    PROCESSENTRY32W pe{};
+    pe.dwSize = sizeof pe;
+    for (BOOL ok = Process32FirstW(snap, &pe); ok; ok = Process32NextW(snap, &pe)) {
+        if (pe.th32ProcessID == 0 || pe.th32ProcessID == 4 || pe.th32ProcessID == GetCurrentProcessId()) {
+            ++skipped;
+            continue;
+        }
+        if (pe.th32ProcessID == foregroundPid) { ++skipped; continue; }
+        HANDLE query = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pe.th32ProcessID);
+        if (!query) { ++skipped; continue; }
+        const QString name = QString::fromWCharArray(pe.szExeFile);
+        const QString path = exePath(query);
+        CloseHandle(query);
+        const bool serviceHost = hosts.count(pe.th32ProcessID) > 0;
+        const bool windowsComponent = !path.isEmpty() && underWindows(path);
+        const auto decision = vytrix::memory::canTrimWorkingSet(
+            name.toStdString(), path.toStdString(), serviceHost, windowsComponent, exclusionStd);
+        if (!decision.allow) { ++skipped; continue; }
+
+        HANDLE trim = OpenProcess(PROCESS_SET_QUOTA | PROCESS_QUERY_INFORMATION, FALSE, pe.th32ProcessID);
+        if (!trim) { ++failed; continue; }
+        const BOOL emptied = EmptyWorkingSet(trim);
+        CloseHandle(trim);
+        if (emptied) ++trimmed; else ++failed;
+    }
+    CloseHandle(snap);
+
+    const bool standby = Elevation::isAdmin() && flushStandbyList();
+    MEMORYSTATUSEX after{};
+    after.dwLength = sizeof after;
+    GlobalMemoryStatusEx(&after);
+    const double freedMb = after.ullAvailPhys > before.ullAvailPhys
+        ? static_cast<double>(after.ullAvailPhys - before.ullAvailPhys) / kMb : 0.0;
+
+    out.insert(QStringLiteral("ok"), true);
+    out.insert(QStringLiteral("trimmed"), trimmed);
+    out.insert(QStringLiteral("skipped"), skipped);
+    out.insert(QStringLiteral("failed"), failed);
+    out.insert(QStringLiteral("standby"), standby);
+    out.insert(QStringLiteral("freedMb"), freedMb);
+    out.insert(QStringLiteral("availBeforeGb"), static_cast<double>(before.ullAvailPhys) / kGb);
+    out.insert(QStringLiteral("availAfterGb"), static_cast<double>(after.ullAvailPhys) / kGb);
+    return out;
+}
+
 #endif // _WIN32
 
 } // namespace
 
-MemoryManager::MemoryManager(QObject *parent) : QObject(parent)
+MemoryManager::MemoryManager(QObject *parent)
+    : QObject(parent)
+    , m_store(QStringLiteral("VYTRIX"), QStringLiteral("VYTRIX"))
 {
+    loadSettings();
     m_timer.setInterval(3000);   // sem polling agressivo; só corre com a página aberta
     connect(&m_timer, &QTimer::timeout, this, &MemoryManager::refresh);
+    m_routineTimer.setInterval(60000);
+    connect(&m_routineTimer, &QTimer::timeout, this, [this] {
+        if (!m_autoCleanEnabled) return;
+        refresh();
+        maybeAutoClean();
+    });
+    if (m_autoCleanEnabled) m_routineTimer.start();
     connect(&m_scanWatcher, &QFutureWatcher<QVariantMap>::finished, this, [this] {
         const QVariantMap r = m_scanWatcher.result();
         setBusy(false);
@@ -503,13 +615,18 @@ MemoryManager::MemoryManager(QObject *parent) : QObject(parent)
         emit operationFinished(ok, tr("RAM Cleaner"), msg);
         QTimer::singleShot(1500, this, [this] { refresh(); });
     });
+    connect(&m_cleanWatcher, &QFutureWatcher<QVariantMap>::finished, this, [this] {
+        applyCleanResult(m_cleanWatcher.result());
+    });
 }
 
 MemoryManager::~MemoryManager()
 {
     m_timer.stop();
+    m_routineTimer.stop();
     m_scanWatcher.waitForFinished();
     m_closeWatcher.waitForFinished();
+    m_cleanWatcher.waitForFinished();
 }
 
 bool MemoryManager::supported() const
@@ -518,6 +635,164 @@ bool MemoryManager::supported() const
     return true;
 #else
     return false;
+#endif
+}
+
+bool MemoryManager::isAdmin() const
+{
+    return Elevation::isAdmin();
+}
+
+QString MemoryManager::lastCleanedLabel() const
+{
+    if (m_lastCleanMs <= 0) return tr("Ainda não foi feita nenhuma limpeza");
+    const qint64 minutes = std::max<qint64>(0, (QDateTime::currentMSecsSinceEpoch() - m_lastCleanMs) / 60000);
+    if (minutes < 1) return tr("Última limpeza agora mesmo");
+    if (minutes == 1) return tr("Última limpeza há 1 minuto");
+    if (minutes < 60) return tr("Última limpeza há %1 minutos").arg(minutes);
+    const qint64 hours = minutes / 60;
+    if (hours == 1) return tr("Última limpeza há 1 hora");
+    if (hours < 48) return tr("Última limpeza há %1 horas").arg(hours);
+    return tr("Última limpeza em %1").arg(m_lastCleanedAt);
+}
+
+QString MemoryManager::lastFreedText() const
+{
+    if (m_lastCleanMs <= 0) return {};
+    if (m_lastFreedMb >= 1024.0)
+        return tr("%1 GB libertados").arg(m_lastFreedMb / 1024.0, 0, 'f', 2);
+    return tr("%1 MB libertados").arg(m_lastFreedMb, 0, 'f', 0);
+}
+
+void MemoryManager::loadSettings()
+{
+    m_autoCleanEnabled = m_store.value(QStringLiteral("memory/autoClean"), false).toBool();
+    const QString trigger = m_store.value(QStringLiteral("memory/autoTrigger"), QStringLiteral("threshold")).toString();
+    m_autoCleanTrigger = vytrix::memory::validAutoTrigger(trigger.toStdString()) ? trigger : QStringLiteral("threshold");
+    const int minutes = m_store.value(QStringLiteral("memory/autoInterval"), 60).toInt();
+    m_autoCleanIntervalMinutes = vytrix::memory::validAutoIntervalMinutes(minutes) ? minutes : 60;
+    m_exclusions = m_store.value(QStringLiteral("memory/exclusions")).toStringList();
+    m_lastCleanedAt = m_store.value(QStringLiteral("memory/lastCleanedAt")).toString();
+    m_lastCleanMs = m_store.value(QStringLiteral("memory/lastCleanMs"), 0).toLongLong();
+    m_lastFreedMb = m_store.value(QStringLiteral("memory/lastFreedMb"), 0).toDouble();
+}
+
+void MemoryManager::saveSettings() const
+{
+    QSettings store(QStringLiteral("VYTRIX"), QStringLiteral("VYTRIX"));
+    store.setValue(QStringLiteral("memory/autoClean"), m_autoCleanEnabled);
+    store.setValue(QStringLiteral("memory/autoTrigger"), m_autoCleanTrigger);
+    store.setValue(QStringLiteral("memory/autoInterval"), m_autoCleanIntervalMinutes);
+    store.setValue(QStringLiteral("memory/exclusions"), m_exclusions);
+    store.setValue(QStringLiteral("memory/lastCleanedAt"), m_lastCleanedAt);
+    store.setValue(QStringLiteral("memory/lastCleanMs"), m_lastCleanMs);
+    store.setValue(QStringLiteral("memory/lastFreedMb"), m_lastFreedMb);
+}
+
+void MemoryManager::setAutoCleanEnabled(bool on)
+{
+    if (m_autoCleanEnabled == on) return;
+    m_autoCleanEnabled = on;
+    saveSettings();
+    if (on) m_routineTimer.start(); else m_routineTimer.stop();
+    emit routineChanged();
+}
+
+void MemoryManager::setAutoCleanTrigger(const QString &trigger)
+{
+    if (!vytrix::memory::validAutoTrigger(trigger.toStdString()) || m_autoCleanTrigger == trigger) return;
+    m_autoCleanTrigger = trigger;
+    saveSettings();
+    emit routineChanged();
+}
+
+void MemoryManager::setAutoCleanIntervalMinutes(int minutes)
+{
+    if (!vytrix::memory::validAutoIntervalMinutes(minutes) || m_autoCleanIntervalMinutes == minutes) return;
+    m_autoCleanIntervalMinutes = minutes;
+    saveSettings();
+    emit routineChanged();
+}
+
+bool MemoryManager::addExclusion(const QString &value)
+{
+    const QString item = value.trimmed();
+    if (item.isEmpty()) return false;
+    for (const QString &existing : m_exclusions)
+        if (existing.compare(item, Qt::CaseInsensitive) == 0) return false;
+    m_exclusions << item;
+    saveSettings();
+    emit exclusionsChanged();
+    return true;
+}
+
+bool MemoryManager::removeExclusion(const QString &value)
+{
+    const int before = m_exclusions.size();
+    m_exclusions.removeIf([&](const QString &item) { return item.compare(value, Qt::CaseInsensitive) == 0; });
+    if (m_exclusions.size() == before) return false;
+    saveSettings();
+    emit exclusionsChanged();
+    return true;
+}
+
+void MemoryManager::notifyGamesRunning(int count)
+{
+    const int previous = m_runningGames;
+    m_runningGames = std::max(0, count);
+    if (m_autoCleanEnabled && m_autoCleanTrigger == QLatin1String("game") && previous == 0 && m_runningGames > 0)
+        cleanRam();
+}
+
+void MemoryManager::maybeAutoClean()
+{
+    if (!m_autoCleanEnabled || m_busy || !m_hasData) return;
+    if (m_autoCleanTrigger != QLatin1String("threshold")) return;
+    if (usedPct() < 80.0) return;
+    const qint64 elapsedMin = m_lastCleanMs > 0
+        ? (QDateTime::currentMSecsSinceEpoch() - m_lastCleanMs) / 60000 : m_autoCleanIntervalMinutes;
+    if (elapsedMin < m_autoCleanIntervalMinutes) return;
+    cleanRam();
+}
+
+void MemoryManager::applyCleanResult(const QVariantMap &result)
+{
+    setBusy(false);
+    if (!result.value(QStringLiteral("ok")).toBool()) {
+        const QString msg = result.value(QStringLiteral("error")).toString();
+        setLastAction(msg);
+        emit operationFinished(false, tr("Limpeza de RAM"), msg);
+        return;
+    }
+    m_lastFreedMb = result.value(QStringLiteral("freedMb")).toDouble();
+    m_lastCleanMs = QDateTime::currentMSecsSinceEpoch();
+    m_lastCleanedAt = QDateTime::currentDateTime().toString(QStringLiteral("dd/MM/yyyy HH:mm"));
+    saveSettings();
+    emit cleanChanged();
+    const int trimmed = result.value(QStringLiteral("trimmed")).toInt();
+    const QString freed = lastFreedText();
+    QString msg = tr("Working sets aparados em %1 processo(s). %2. Nenhuma aplicação foi fechada.")
+                      .arg(trimmed).arg(freed.isEmpty() ? tr("0 MB libertados") : freed);
+    if (result.value(QStringLiteral("standby")).toBool())
+        msg += tr(" A lista standby foi esvaziada com privilégios de administrador.");
+    setLastAction(msg);
+    emit operationFinished(true, tr("Limpeza de RAM"), msg);
+    QTimer::singleShot(800, this, [this] { refresh(); });
+}
+
+void MemoryManager::cleanRam()
+{
+#ifdef _WIN32
+    if (m_cleanWatcher.isRunning() || m_closeWatcher.isRunning() || m_busy) {
+        emit operationFinished(false, tr("Limpeza de RAM"), tr("Já existe uma operação em curso."));
+        return;
+    }
+    setBusy(true);
+    setLastAction(tr("A aparar working sets de processos elegíveis…"));
+    const QStringList exclusions = m_exclusions;
+    m_cleanWatcher.setFuture(QtConcurrent::run([exclusions] { return trimEligibleWorkingSets(exclusions); }));
+#else
+    emit operationFinished(false, tr("Limpeza de RAM"), tr("A limpeza de RAM só está disponível no Windows."));
 #endif
 }
 

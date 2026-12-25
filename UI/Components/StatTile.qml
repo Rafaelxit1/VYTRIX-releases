@@ -29,8 +29,9 @@ GlassCard {
             Text {
                 Layout.fillWidth: true
                 text: root.title
-                font.pixelSize: 11
+                font.pixelSize: Theme.fsCaption
                 font.weight: Font.DemiBold
+                font.letterSpacing: 0.3
                 color: Theme.textDim
                 elide: Text.ElideRight
             }

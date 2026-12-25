@@ -1,21 +1,27 @@
 #include "GameAgentManager.h"
 
 #include "GameAgentPolicy.h"
+#include "GameLibraryPolicy.h"
 #include "System/SystemOperations.h"
 
 #include <QDateTime>
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QHash>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonParseError>
 #include <QProcess>
 #include <QSaveFile>
+#include <QSettings>
 #include <QStandardPaths>
 #include <QSet>
+#include <QTimer>
+#include <QUrl>
 #include <QUuid>
 #include <QVariantMap>
 
@@ -508,28 +514,288 @@ QVariantMap GameAgentManager::gameMap(const QString &gameId, const QString &name
     return item;
 }
 
+namespace {
+
+QString readTextFile(const QString &path)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) return {};
+    return QString::fromUtf8(file.readAll());
+}
+
+QString firstExisting(const std::vector<std::string> &candidates)
+{
+    for (const auto &candidate : candidates) {
+        const QString path = QDir::fromNativeSeparators(QString::fromStdString(candidate));
+        if (QFileInfo::exists(path)) return path;
+    }
+    return {};
+}
+
+QString findExecutableNamed(const QString &root, const QStringList &names)
+{
+    if (root.isEmpty() || !QDir(root).exists()) return {};
+    QDirIterator it(root, names, QDir::Files, QDirIterator::Subdirectories);
+    int visited = 0;
+    while (it.hasNext() && visited < 400) {
+        ++visited;
+        const QString path = it.next();
+        if (QFileInfo(path).isFile()) return path;
+    }
+    return {};
+}
+
+QString launcherLabel(const QString &launcher)
+{
+    if (launcher == QLatin1String("steam")) return QStringLiteral("Steam");
+    if (launcher == QLatin1String("epic")) return QStringLiteral("Epic Games");
+    if (launcher == QLatin1String("riot")) return QStringLiteral("Riot Games");
+    return QStringLiteral("Adicionado");
+}
+
+} // namespace
+
+void GameAgentManager::scanInstalledLibraries()
+{
+    QVariantList discovered;
+    QSet<QString> seenIds;
+    QSet<QString> seenNames;
+
+    auto appendGame = [&](QVariantMap item) {
+        const QString id = item.value(QStringLiteral("id")).toString();
+        const QString nameKey = item.value(QStringLiteral("name")).toString().toCaseFolded();
+        if (id.isEmpty() || seenIds.contains(id) || seenNames.contains(nameKey)) return;
+        seenIds.insert(id);
+        seenNames.insert(nameKey);
+        discovered << item;
+    };
+
+#ifdef _WIN32
+    {
+        QSettings steam(QStringLiteral("HKEY_CURRENT_USER\\Software\\Valve\\Steam"), QSettings::NativeFormat);
+        m_steamRoot = QDir::fromNativeSeparators(steam.value(QStringLiteral("SteamPath")).toString());
+    }
+#endif
+    if (m_steamRoot.isEmpty())
+        m_steamRoot = QDir::fromNativeSeparators(qEnvironmentVariable("STEAM_DIR"));
+    if (m_steamRoot.isEmpty()) {
+        const QString fallback = QStringLiteral("C:/Program Files (x86)/Steam");
+        if (QDir(fallback).exists()) m_steamRoot = fallback;
+    }
+    if (!m_steamRoot.isEmpty()) {
+        const QString steamExe = m_steamRoot + QStringLiteral("/steam.exe");
+        if (QFileInfo::exists(steamExe)) m_steamExe = steamExe;
+        QStringList libraries;
+        libraries << m_steamRoot;
+        const QString vdf = readTextFile(m_steamRoot + QStringLiteral("/steamapps/libraryfolders.vdf"));
+        for (const auto &path : vytrix::games::parseSteamLibraryFolders(vdf.toStdString()))
+            libraries << QDir::fromNativeSeparators(QString::fromStdString(path));
+        libraries.removeDuplicates();
+        for (const QString &library : libraries) {
+            const QDir apps(library + QStringLiteral("/steamapps"));
+            const QStringList manifests = apps.entryList({QStringLiteral("appmanifest_*.acf")}, QDir::Files);
+            for (const QString &manifest : manifests) {
+                vytrix::games::DiscoveredGame parsed;
+                if (!vytrix::games::parseSteamAppManifest(readTextFile(apps.filePath(manifest)).toStdString(), &parsed))
+                    continue;
+                QVariantMap item;
+                item.insert(QStringLiteral("id"), QString::fromStdString(parsed.id));
+                item.insert(QStringLiteral("name"), QString::fromStdString(parsed.name));
+                item.insert(QStringLiteral("launcher"), QStringLiteral("steam"));
+                item.insert(QStringLiteral("launchId"), QString::fromStdString(parsed.launchId));
+                const QString install = library + QStringLiteral("/steamapps/common/") + QString::fromStdString(parsed.installDir);
+                item.insert(QStringLiteral("installDir"), install);
+                QStringList exeNames;
+                for (const auto &known : vx::gaming::kKnownGames) {
+                    if (QString::fromUtf8(known.title.data(), static_cast<qsizetype>(known.title.size()))
+                            .compare(QString::fromStdString(parsed.name), Qt::CaseInsensitive) == 0) {
+                        for (const auto processName : known.processNames)
+                            if (!processName.empty())
+                                exeNames << QString::fromUtf8(processName.data(), static_cast<qsizetype>(processName.size()));
+                    }
+                }
+                QString exe = findExecutableNamed(install, exeNames);
+                item.insert(QStringLiteral("executable"), exe);
+                const QString cover = firstExisting(vytrix::games::steamCoverCandidates(
+                    m_steamRoot.toStdString(), parsed.launchId));
+                item.insert(QStringLiteral("coverPath"), cover);
+                appendGame(item);
+            }
+        }
+    }
+
+    const QString epicManifests = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
+        + QStringLiteral("/Epic/EpicGamesLauncher/Data/Manifests");
+    const QDir epicDir(epicManifests);
+    if (epicDir.exists()) {
+        const QStringList items = epicDir.entryList({QStringLiteral("*.item")}, QDir::Files);
+        for (const QString &file : items) {
+            vytrix::games::DiscoveredGame parsed;
+            if (!vytrix::games::parseEpicManifest(readTextFile(epicDir.filePath(file)).toStdString(), &parsed))
+                continue;
+            QVariantMap item;
+            item.insert(QStringLiteral("id"), QString::fromStdString(parsed.id));
+            item.insert(QStringLiteral("name"), QString::fromStdString(parsed.name));
+            item.insert(QStringLiteral("launcher"), QStringLiteral("epic"));
+            item.insert(QStringLiteral("launchId"), QString::fromStdString(parsed.launchId));
+            item.insert(QStringLiteral("installDir"), QDir::fromNativeSeparators(QString::fromStdString(parsed.installDir)));
+            QString exe = QDir::fromNativeSeparators(QString::fromStdString(parsed.executable));
+            if (!exe.isEmpty() && !QFileInfo::exists(exe)) exe.clear();
+            item.insert(QStringLiteral("executable"), exe);
+            QString cover;
+            const QDir install(item.value(QStringLiteral("installDir")).toString());
+            const QStringList covers = install.entryList({QStringLiteral("*cover*.jpg"), QStringLiteral("*cover*.png"),
+                                                          QStringLiteral("*library*.jpg")}, QDir::Files);
+            if (!covers.isEmpty()) cover = install.filePath(covers.first());
+            item.insert(QStringLiteral("coverPath"), cover);
+            appendGame(item);
+        }
+    }
+    const QStringList epicLaunchers = {
+        QStringLiteral("C:/Program Files/Epic Games/Launcher/Portal/Binaries/Win64/EpicGamesLauncher.exe"),
+        QStringLiteral("C:/Program Files (x86)/Epic Games/Launcher/Portal/Binaries/Win32/EpicGamesLauncher.exe")
+    };
+    for (const QString &path : epicLaunchers)
+        if (QFileInfo::exists(path)) { m_epicLauncher = path; break; }
+
+    const QString riotJsonPath = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
+        + QStringLiteral("/Riot Games/RiotClientInstalls.json");
+    const QString riotJson = readTextFile(riotJsonPath);
+    if (!riotJson.isEmpty()) {
+        const QJsonObject riotRoot = QJsonDocument::fromJson(riotJson.toUtf8()).object();
+        m_riotClient = QDir::fromNativeSeparators(riotRoot.value(QStringLiteral("rc_live")).toString(
+            riotRoot.value(QStringLiteral("rc_default")).toString()));
+        const auto riotGames = vytrix::games::parseRiotInstalls(riotJson.toStdString());
+        const QJsonObject associated = riotRoot.value(QStringLiteral("associated_client")).toObject();
+        for (const auto &parsed : riotGames) {
+            QVariantMap item;
+            item.insert(QStringLiteral("id"), QString::fromStdString(parsed.id));
+            item.insert(QStringLiteral("name"), QString::fromStdString(parsed.name));
+            item.insert(QStringLiteral("launcher"), QStringLiteral("riot"));
+            item.insert(QStringLiteral("launchId"), QString::fromStdString(parsed.launchId));
+            QString install;
+            for (auto it = associated.begin(); it != associated.end(); ++it) {
+                if (it.key().contains(QString::fromStdString(parsed.name), Qt::CaseInsensitive) ||
+                    it.key().contains(QString::fromStdString(parsed.launchId), Qt::CaseInsensitive)) {
+                    install = QDir::fromNativeSeparators(it.key());
+                    if (m_riotClient.isEmpty())
+                        m_riotClient = QDir::fromNativeSeparators(it.value().toString());
+                    break;
+                }
+            }
+            item.insert(QStringLiteral("installDir"), install);
+            QString exe;
+            if (parsed.launchId == "valorant")
+                exe = findExecutableNamed(install, {QStringLiteral("VALORANT-Win64-Shipping.exe"), QStringLiteral("VALORANT.exe")});
+            else
+                exe = findExecutableNamed(install, {QStringLiteral("League of Legends.exe")});
+            item.insert(QStringLiteral("executable"), exe);
+            QString cover;
+            const QDir coverDir(install);
+            const QStringList covers = coverDir.entryList({QStringLiteral("*cover*.jpg"), QStringLiteral("*splash*.jpg"),
+                                                           QStringLiteral("*.png")}, QDir::Files);
+            if (!covers.isEmpty()) cover = coverDir.filePath(covers.first());
+            item.insert(QStringLiteral("coverPath"), cover);
+            appendGame(item);
+        }
+    }
+
+    m_discoveredGames = discovered;
+    m_lastLibraryScanMs = QDateTime::currentMSecsSinceEpoch();
+}
+
+const GameAgentManager::ProcessInfo *GameAgentManager::runningProcessFor(const QString &gameId) const
+{
+    for (const ProcessInfo &process : m_runningProcesses)
+        if (process.gameId == gameId) return &process;
+    return nullptr;
+}
+
+bool GameAgentManager::gameIsListed(const QString &gameId) const
+{
+    for (const QVariant &value : games())
+        if (value.toMap().value(QStringLiteral("id")).toString() == gameId) return true;
+    return false;
+}
+
+QVariantMap GameAgentManager::discoveredGameMap(const QVariantMap &game, const ProcessInfo *process) const
+{
+    const QString id = game.value(QStringLiteral("id")).toString();
+    const QString exe = game.value(QStringLiteral("executable")).toString();
+    QVariantMap item = gameMap(id, game.value(QStringLiteral("name")).toString(),
+                               QFileInfo(exe).fileName(), process ? process->imagePath : exe, false, process);
+    item.insert(QStringLiteral("custom"), false);
+    item.insert(QStringLiteral("launcher"), game.value(QStringLiteral("launcher")));
+    item.insert(QStringLiteral("launcherLabel"), launcherLabel(game.value(QStringLiteral("launcher")).toString()));
+    item.insert(QStringLiteral("launchId"), game.value(QStringLiteral("launchId")));
+    item.insert(QStringLiteral("installDir"), game.value(QStringLiteral("installDir")));
+    const QString cover = game.value(QStringLiteral("coverPath")).toString();
+    item.insert(QStringLiteral("coverPath"), cover);
+    item.insert(QStringLiteral("coverUrl"), cover.isEmpty() ? QString() : QUrl::fromLocalFile(cover).toString());
+    const bool canLaunch = (!exe.isEmpty() && QFileInfo::exists(exe))
+        || (game.value(QStringLiteral("launcher")).toString() == QLatin1String("steam") && !m_steamExe.isEmpty())
+        || (game.value(QStringLiteral("launcher")).toString() == QLatin1String("epic") && !m_epicLauncher.isEmpty())
+        || (game.value(QStringLiteral("launcher")).toString() == QLatin1String("riot") && !m_riotClient.isEmpty());
+    item.insert(QStringLiteral("launchable"), canLaunch);
+    return item;
+}
+
 QVariantList GameAgentManager::games() const
 {
     QVariantList result;
-    for (const auto &known : vx::gaming::kKnownGames) {
-        const QString id = gameIdForKnown(known);
-        const ProcessInfo *found = nullptr;
-        for (const ProcessInfo &process : m_runningProcesses)
-            if (process.gameId == id) { found = &process; break; }
-        const QString imageName = found ? found->imageName :
-            QString::fromUtf8(known.processNames[0].data(), static_cast<qsizetype>(known.processNames[0].size()));
-        result << gameMap(id, gameTitleForKnown(known), imageName,
-                          found ? found->imagePath : QString(), true, found);
+    QSet<QString> listedNames;
+    QSet<QString> listedExes;
+
+    for (const QVariant &value : m_discoveredGames) {
+        const QVariantMap game = value.toMap();
+        const QString id = game.value(QStringLiteral("id")).toString();
+        const ProcessInfo *found = runningProcessFor(id);
+        if (!found) {
+            const QString exeName = QFileInfo(game.value(QStringLiteral("executable")).toString()).fileName();
+            for (const ProcessInfo &process : m_runningProcesses) {
+                if (!exeName.isEmpty() && process.imageName.compare(exeName, Qt::CaseInsensitive) == 0) {
+                    found = &process;
+                    break;
+                }
+                if (process.gameName.compare(game.value(QStringLiteral("name")).toString(), Qt::CaseInsensitive) == 0) {
+                    found = &process;
+                    break;
+                }
+            }
+        }
+        result << discoveredGameMap(game, found);
+        listedNames.insert(game.value(QStringLiteral("name")).toString().toCaseFolded());
+        const QString exe = game.value(QStringLiteral("executable")).toString();
+        if (!exe.isEmpty()) listedExes.insert(normalizedPath(exe));
     }
+
     for (const QJsonValue &value : m_customGames) {
         const QJsonObject game = value.toObject();
         const QString id = game.value(QStringLiteral("id")).toString();
         const QString path = game.value(QStringLiteral("exePath")).toString();
-        const ProcessInfo *found = nullptr;
-        for (const ProcessInfo &process : m_runningProcesses)
-            if (process.gameId == id) { found = &process; break; }
-        result << gameMap(id, game.value(QStringLiteral("name")).toString(), QFileInfo(path).fileName(),
-                          found ? found->imagePath : path, false, found);
+        if (listedExes.contains(normalizedPath(path))) continue;
+        const ProcessInfo *found = runningProcessFor(id);
+        QVariantMap item = gameMap(id, game.value(QStringLiteral("name")).toString(), QFileInfo(path).fileName(),
+                                   found ? found->imagePath : path, false, found);
+        item.insert(QStringLiteral("launcher"), QStringLiteral("manual"));
+        item.insert(QStringLiteral("launcherLabel"), QStringLiteral("Adicionado"));
+        item.insert(QStringLiteral("coverPath"), QString());
+        item.insert(QStringLiteral("coverUrl"), QString());
+        result << item;
+        listedNames.insert(game.value(QStringLiteral("name")).toString().toCaseFolded());
+    }
+
+    for (const auto &known : vx::gaming::kKnownGames) {
+        const QString id = gameIdForKnown(known);
+        const ProcessInfo *found = runningProcessFor(id);
+        if (!found) continue;
+        if (listedNames.contains(gameTitleForKnown(known).toCaseFolded())) continue;
+        QVariantMap item = gameMap(id, gameTitleForKnown(known), found->imageName, found->imagePath, true, found);
+        item.insert(QStringLiteral("launcher"), QStringLiteral("catalog"));
+        item.insert(QStringLiteral("launcherLabel"), QStringLiteral("Em execução"));
+        item.insert(QStringLiteral("coverUrl"), QString());
+        item.insert(QStringLiteral("launchable"), false);
+        result << item;
     }
     return result;
 }
@@ -575,9 +841,17 @@ QVector<GameAgentManager::ProcessInfo> GameAgentManager::enumerateRunningGames()
             const QString imageKey = imageName.toCaseFolded();
             const auto *known = vx::gaming::findKnownGameByProcess(imageName.toStdString());
             const bool possibleCustom = customGamesByExecutable.contains(imageKey);
+            bool possibleDiscovered = false;
+            for (const QVariant &value : m_discoveredGames) {
+                const QString exeName = QFileInfo(value.toMap().value(QStringLiteral("executable")).toString()).fileName();
+                if (!exeName.isEmpty() && exeName.compare(imageName, Qt::CaseInsensitive) == 0) {
+                    possibleDiscovered = true;
+                    break;
+                }
+            }
             // Avoid opening/querying every Windows process every 1.8 seconds. Only inspect
-            // processes whose executable name is in the built-in or custom catalogue.
-            if (!known && !possibleCustom) continue;
+            // processes whose executable name is in the built-in, custom or discovered catalogue.
+            if (!known && !possibleCustom && !possibleDiscovered) continue;
 
             const ProcessQuery query = queryProcess(entry.th32ProcessID, PROCESS_QUERY_LIMITED_INFORMATION);
             const QString imagePath = query.imagePath;
@@ -595,6 +869,23 @@ QVector<GameAgentManager::ProcessInfo> GameAgentManager::enumerateRunningGames()
                         gameId = game.value(QStringLiteral("id")).toString();
                         gameName = game.value(QStringLiteral("name")).toString();
                         break;
+                    }
+                }
+            }
+
+            if (gameId.isEmpty()) {
+                for (const QVariant &value : m_discoveredGames) {
+                    const QVariantMap game = value.toMap();
+                    const QString exe = game.value(QStringLiteral("executable")).toString();
+                    if (!exe.isEmpty() && !imagePath.isEmpty() &&
+                        normalizedPath(exe) == normalizedPath(imagePath)) {
+                        gameId = game.value(QStringLiteral("id")).toString();
+                        gameName = game.value(QStringLiteral("name")).toString();
+                        break;
+                    }
+                    if (gameId.isEmpty() && QFileInfo(exe).fileName().compare(imageName, Qt::CaseInsensitive) == 0) {
+                        gameId = game.value(QStringLiteral("id")).toString();
+                        gameName = game.value(QStringLiteral("name")).toString();
                     }
                 }
             }
@@ -821,8 +1112,17 @@ void GameAgentManager::managePowerPlan(int activeGames)
     }
 }
 
+void GameAgentManager::rescanLibrary()
+{
+    scanInstalledLibraries();
+    refresh();
+}
+
 void GameAgentManager::refresh()
 {
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    if (m_lastLibraryScanMs == 0 || now - m_lastLibraryScanMs > 30000)
+        scanInstalledLibraries();
     const QVector<ProcessInfo> processes = enumerateRunningGames();
     m_runningProcesses = processes;
     reconcileSessions(processes);
@@ -956,26 +1256,95 @@ bool GameAgentManager::removeGame(const QString &gameId)
     return true;
 }
 
+void GameAgentManager::hideLauncherWindows() const
+{
+#ifdef _WIN32
+    struct Context {
+        static BOOL CALLBACK callback(HWND hwnd, LPARAM)
+        {
+            if (!IsWindowVisible(hwnd)) return TRUE;
+            DWORD pid = 0;
+            GetWindowThreadProcessId(hwnd, &pid);
+            if (!pid) return TRUE;
+            HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+            if (!process) return TRUE;
+            wchar_t path[MAX_PATH]{};
+            DWORD size = MAX_PATH;
+            const BOOL ok = QueryFullProcessImageNameW(process, 0, path, &size);
+            CloseHandle(process);
+            if (!ok) return TRUE;
+            const QString name = QFileInfo(QString::fromWCharArray(path)).fileName().toCaseFolded();
+            if (name == QLatin1String("steam.exe") || name == QLatin1String("epicgameslauncher.exe") ||
+                name == QLatin1String("riotclientux.exe") || name == QLatin1String("riotclientservices.exe"))
+                ShowWindow(hwnd, SW_SHOWMINNOACTIVE);
+            return TRUE;
+        }
+    };
+    EnumWindows(&Context::callback, 0);
+#endif
+}
+
 bool GameAgentManager::launchGame(const QString &gameId)
 {
     if (!m_stateReady) return false;
-    const int index = customGameIndex(gameId);
-    if (index < 0) {
-        finish(false, QStringLiteral("Iniciar jogo"), QStringLiteral("Para iniciar este jogo, adiciona primeiro o executável à Biblioteca."));
+
+    vytrix::games::DiscoveredGame parsed;
+    QString customPath;
+    const int customIndex = customGameIndex(gameId);
+    if (customIndex >= 0) {
+        customPath = m_customGames.at(customIndex).toObject().value(QStringLiteral("exePath")).toString();
+        parsed.id = gameId.toStdString();
+        parsed.launcher = "manual";
+        parsed.executable = customPath.toStdString();
+        parsed.name = m_customGames.at(customIndex).toObject().value(QStringLiteral("name")).toString().toStdString();
+    } else {
+        bool found = false;
+        for (const QVariant &value : m_discoveredGames) {
+            const QVariantMap game = value.toMap();
+            if (game.value(QStringLiteral("id")).toString() != gameId) continue;
+            parsed.id = gameId.toStdString();
+            parsed.name = game.value(QStringLiteral("name")).toString().toStdString();
+            parsed.launcher = game.value(QStringLiteral("launcher")).toString().toStdString();
+            parsed.executable = game.value(QStringLiteral("executable")).toString().toStdString();
+            parsed.launchId = game.value(QStringLiteral("launchId")).toString().toStdString();
+            parsed.installDir = game.value(QStringLiteral("installDir")).toString().toStdString();
+            found = true;
+            break;
+        }
+        if (!found) {
+            finish(false, QStringLiteral("Entrar no jogo"), QStringLiteral("Este jogo não está na biblioteca instalada."));
+            return false;
+        }
+    }
+
+    if (!parsed.executable.empty() && !QFileInfo::exists(QString::fromStdString(parsed.executable)))
+        parsed.executable.clear();
+
+    const auto plan = vytrix::games::buildBackgroundLaunch(
+        parsed, m_steamExe.toStdString(), m_epicLauncher.toStdString(), m_riotClient.toStdString());
+    if (!plan.valid) {
+        finish(false, QStringLiteral("Não foi possível iniciar o jogo"),
+               QStringLiteral("Não há um executável seguro nem um launcher disponível para este jogo."));
         return false;
     }
-    const QString path = m_customGames.at(index).toObject().value(QStringLiteral("exePath")).toString();
-    const QFileInfo info(path);
-    if (!info.exists() || !info.isFile()) {
-        finish(false, QStringLiteral("Executável não encontrado"), QStringLiteral("O ficheiro já não existe no caminho guardado. Remove e adiciona novamente o jogo."));
+
+    QStringList args;
+    for (const auto &arg : plan.arguments) args << QString::fromStdString(arg);
+    const QString program = QString::fromStdString(plan.program);
+    const QString workDir = plan.workingDir.empty() ? QFileInfo(program).absolutePath()
+                                                    : QString::fromStdString(plan.workingDir);
+    if (!QProcess::startDetached(program, args, workDir)) {
+        finish(false, QStringLiteral("Não foi possível iniciar o jogo"),
+               QStringLiteral("O Windows recusou iniciar o jogo. Alguns títulos pedem o launcher oficial."));
         return false;
     }
-    const bool started = QProcess::startDetached(info.absoluteFilePath(), {}, info.absolutePath());
-    if (!started) {
-        finish(false, QStringLiteral("Não foi possível iniciar o jogo"), QStringLiteral("O Windows recusou iniciar o executável. Para alguns jogos, é necessário iniciar pelo launcher oficial."));
-        return false;
+    if (plan.hideLauncher) {
+        hideLauncherWindows();
+        QTimer::singleShot(700, this, [this]() { hideLauncherWindows(); });
+        QTimer::singleShot(1800, this, [this]() { hideLauncherWindows(); });
     }
-    finish(true, QStringLiteral("Jogo iniciado"), QStringLiteral("O executável foi iniciado. O Game Agent vai detectar o processo quando arrancar."));
+    finish(true, QStringLiteral("Jogo iniciado"),
+           QStringLiteral("O jogo foi iniciado. O launcher permanece em segundo plano."));
     return true;
 }
 
@@ -985,9 +1354,7 @@ bool GameAgentManager::setGamePriority(const QString &gameId, const QString &pri
         finish(false, QStringLiteral("Perfil inválido"), QStringLiteral("Só são permitidas as prioridades Normal e Acima do normal."));
         return false;
     }
-    const bool known = gameId.startsWith(QStringLiteral("builtin:")) &&
-        vx::gaming::isKnownGameId(gameId.mid(QStringLiteral("builtin:").size()).toStdString());
-    if (!known && customGameIndex(gameId) < 0) return false;
+    if (!gameIsListed(gameId) && customGameIndex(gameId) < 0) return false;
 
     // Restore the previous runtime value before changing the profile for a live process.
     for (qsizetype i = m_activeSessions.size(); i-- > 0;) {

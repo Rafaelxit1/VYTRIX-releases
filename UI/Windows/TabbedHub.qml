@@ -13,7 +13,7 @@ Item {
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: Theme.sp4
+        spacing: Theme.sp3
 
         Segmented {
             visible: root.tabs.length > 1

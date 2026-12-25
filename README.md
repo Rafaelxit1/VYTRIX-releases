@@ -12,7 +12,7 @@ O script verifica CMake, Visual Studio 2022 Build Tools e Qt 6 (instala o que fa
 
 ## Atualizações automáticas
 
-O VYTRIX procura versões estáveis em https://github.com/Rafaelxit1/VYTRIX/releases; quando há uma mais recente aparece o botão **Update · vX.Y.Z** na barra de título. Um clique descarrega (com progresso real), verifica (SHA-256) e instala, depois reinicia sozinho. Detalhes e como publicar uma release: `Docs/ATUALIZADOR.md`.
+O VYTRIX procura versões estáveis em https://github.com/Rafaelxit1/VYTRIX-releases/releases; quando há uma mais recente aparece o botão **Update · vX.Y.Z** na barra de título. Um clique descarrega (com progresso real), verifica (SHA-256) e instala, depois reinicia sozinho. O código pode ficar em `Rafaelxit1/VYTRIX` privado; o repositório das releases tem de estar **público**, porque pedidos sem autenticação a um repositório privado recebem 404. Detalhes e como publicar uma release: `Docs/ATUALIZADOR.md`.
 
 ## Menus
 

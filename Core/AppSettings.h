@@ -3,6 +3,7 @@
 #include <QObject>
 #include <QSettings>
 #include <QString>
+#include <QStringList>
 
 // Definições da aplicação (aparência, comportamento, segurança). Guardadas com QSettings.
 class AppSettings : public QObject
@@ -20,6 +21,7 @@ class AppSettings : public QObject
     Q_PROPERTY(bool animations READ animations NOTIFY motionChanged)
     // Janela
     Q_PROPERTY(bool acrylic READ acrylic WRITE setAcrylic NOTIFY acrylicChanged)
+    Q_PROPERTY(bool ambientBackground READ ambientBackground WRITE setAmbientBackground NOTIFY ambientBackgroundChanged)
     Q_PROPERTY(bool closeToTray READ closeToTray WRITE setCloseToTray NOTIFY closeToTrayChanged)
     Q_PROPERTY(bool introAnimation READ introAnimation WRITE setIntroAnimation NOTIFY introAnimationChanged)
     // Geral
@@ -36,6 +38,8 @@ class AppSettings : public QObject
     Q_PROPERTY(int toastSeconds READ toastSeconds WRITE setToastSeconds NOTIFY toastSecondsChanged)
     // Informação
     Q_PROPERTY(QString dataFolder READ dataFolder CONSTANT)
+    // Biblioteca de jogos
+    Q_PROPERTY(QStringList favoriteGameIds READ favoriteGameIds NOTIFY favoriteGameIdsChanged)
 
 public:
     explicit AppSettings(QObject *parent = nullptr);
@@ -50,6 +54,7 @@ public:
     QString density() const { return m_density; }
     bool animations() const { return m_motion != QLatin1String("none") && !m_liteMode; }
     bool acrylic() const { return m_acrylic; }
+    bool ambientBackground() const { return m_ambientBackground; }
     bool closeToTray() const { return m_closeToTray; }
     bool introAnimation() const { return m_introAnimation; }
     bool startWithWindows() const { return m_startWithWindows; }
@@ -61,6 +66,9 @@ public:
     bool onlyErrors() const { return m_onlyErrors; }
     int toastSeconds() const { return m_toastSeconds; }
     QString dataFolder() const;
+    QStringList favoriteGameIds() const { return m_favoriteGameIds; }
+    Q_INVOKABLE bool isFavoriteGame(const QString &gameId) const;
+    Q_INVOKABLE void toggleFavoriteGame(const QString &gameId);
 
     void setDarkMode(bool v);
     void setAccentColor(const QString &v);
@@ -71,6 +79,7 @@ public:
     void setCorners(const QString &v);
     void setDensity(const QString &v);
     void setAcrylic(bool v);
+    void setAmbientBackground(bool v);
     void setCloseToTray(bool v);
     void setIntroAnimation(bool v);
     void setStartWithWindows(bool v);
@@ -97,6 +106,7 @@ signals:
     void cornersChanged();
     void densityChanged();
     void acrylicChanged();
+    void ambientBackgroundChanged();
     void closeToTrayChanged();
     void introAnimationChanged();
     void startWithWindowsChanged();
@@ -107,6 +117,7 @@ signals:
     void confirmRiskyChanged();
     void onlyErrorsChanged();
     void toastSecondsChanged();
+    void favoriteGameIdsChanged();
 
 private:
     void applyAutostart() const;
@@ -116,11 +127,12 @@ private:
     QString m_accent = QStringLiteral("#8a3dff");
     qreal m_glassOpacity = 0.55;
     qreal m_glassBlur = 0.7;
-    QString m_background = QStringLiteral("orbs");
+    QString m_background = QStringLiteral("solid");
     QString m_motion = QStringLiteral("full");
     QString m_corners = QStringLiteral("normal");
     QString m_density = QStringLiteral("comfortable");
     bool m_acrylic = true;
+    bool m_ambientBackground = true;
     bool m_closeToTray = true;
     bool m_introAnimation = true;
     bool m_startWithWindows = false;
@@ -131,4 +143,5 @@ private:
     bool m_confirmRisky = true;
     bool m_onlyErrors = false;
     int m_toastSeconds = 5;
+    QStringList m_favoriteGameIds;
 };

@@ -41,6 +41,7 @@ public:
     QString gpuPreferenceInfo() const;
 
     Q_INVOKABLE void refresh();
+    Q_INVOKABLE void rescanLibrary();
     Q_INVOKABLE bool addGameFromDialog();
     Q_INVOKABLE bool removeGame(const QString &gameId);
     Q_INVOKABLE bool launchGame(const QString &gameId);
@@ -95,8 +96,19 @@ private:
     bool restoreGpuPreference(QJsonObject &game, QString *error);
     bool saveAndNotify(const QString &title, const QString &message);
     void removeStaleSessions(const QVector<ProcessInfo> &processes);
+    void scanInstalledLibraries();
+    QVariantMap discoveredGameMap(const QVariantMap &game, const ProcessInfo *process) const;
+    const ProcessInfo *runningProcessFor(const QString &gameId) const;
+    bool gameIsListed(const QString &gameId) const;
+    void hideLauncherWindows() const;
 
     QString m_stateFile;
+    QVariantList m_discoveredGames;
+    qint64 m_lastLibraryScanMs = 0;
+    QString m_steamRoot;
+    QString m_steamExe;
+    QString m_epicLauncher;
+    QString m_riotClient;
     QJsonArray m_customGames;
     QJsonObject m_gameProfiles;
     QVector<ProcessInfo> m_runningProcesses;

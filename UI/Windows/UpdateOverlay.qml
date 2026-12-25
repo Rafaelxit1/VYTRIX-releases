@@ -30,7 +30,7 @@ Item {
     focus: root.active
     Keys.onPressed: (e) => e.accepted = true
 
-    Rectangle { anchors.fill: parent; color: Qt.rgba(0, 0, 0, 0.42) }
+    Rectangle { anchors.fill: parent; color: Theme.overlayScrim }
 
     // Erro recuperável: fecha sozinho e o botão Update volta a aparecer para repetir.
     Timer {
@@ -43,7 +43,7 @@ Item {
         id: strip
         anchors.centerIn: parent
         width: Math.min(560, parent.width - 64)
-        height: col.implicitHeight + 44
+        height: col.implicitHeight + 48
         scale: root.active ? 1 : 0.97
         Behavior on scale { NumberAnimation { duration: Theme.normal; easing.type: Theme.easeOut } }
 
@@ -69,17 +69,17 @@ Item {
             id: panel
             anchors.fill: parent
             radius: 22
-            color: "#1b1d25"
-            opacity: 0.96
+            color: Theme.dark ? "#171922" : "#f4f6fb"
+            opacity: 0.97
             border.width: 1
-            border.color: Qt.rgba(1, 1, 1, 0.13)
+            border.color: Theme.glassBorderHot
 
             // Reflexo muito subtil no topo
             Rectangle {
                 anchors.fill: parent
                 radius: parent.radius
                 gradient: Gradient {
-                    GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.075) }
+                    GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, Theme.dark ? 0.09 : 0.45) }
                     GradientStop { position: 0.45; color: Qt.rgba(1, 1, 1, 0.0) }
                     GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0.02) }
                 }
@@ -93,21 +93,40 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             anchors.leftMargin: 26
             anchors.rightMargin: 26
-            spacing: 6
+            spacing: 7
 
-            Text {
+            Row {
                 width: parent.width
-                text: root.failed ? "A atualização não foi instalada" : "A instalar atualização"
-                color: "#f4f6fb"
-                font.pixelSize: 22
-                font.weight: Font.DemiBold
-                elide: Text.ElideRight
+                spacing: 10
+                Rectangle {
+                    width: 28
+                    height: 28
+                    radius: 9
+                    color: Theme.soft(root.failed ? Theme.danger : Theme.accent, 0.22)
+                    anchors.verticalCenter: parent.verticalCenter
+                    Text {
+                        anchors.centerIn: parent
+                        text: root.failed ? Theme.toneIcon("error") : "\uE896"
+                        font.family: Theme.iconFont
+                        font.pixelSize: 13
+                        color: root.failed ? Theme.danger : Theme.accent
+                    }
+                }
+                Text {
+                    width: parent.width - 38
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.failed ? "A atualização não foi instalada" : "A instalar atualização"
+                    color: Theme.text
+                    font.pixelSize: 20
+                    font.weight: Font.DemiBold
+                    elide: Text.ElideRight
+                }
             }
             Text {
                 width: parent.width
                 text: root.failed ? updateManager.errorText : "O VYTRIX irá reiniciar após a instalação."
-                color: Qt.rgba(1, 1, 1, 0.62)
-                font.pixelSize: 14
+                color: Theme.textDim
+                font.pixelSize: Theme.fsLabel
                 wrapMode: Text.WordWrap
                 maximumLineCount: 3
                 elide: Text.ElideRight
@@ -119,9 +138,9 @@ Item {
             Rectangle {
                 id: track
                 width: parent.width
-                height: 6
-                radius: 3
-                color: Qt.rgba(1, 1, 1, 0.10)
+                height: 7
+                radius: 4
+                color: Theme.chip
                 clip: true
                 visible: !root.failed
 
@@ -131,9 +150,9 @@ Item {
                     id: fill
                     visible: !track.indeterminate
                     height: parent.height
-                    radius: 3
+                    radius: 4
                     width: parent.width * Math.max(0, Math.min(1, updateManager.progress))
-                    color: "#c9cbe0"
+                    color: Theme.accent
                     Behavior on width { NumberAnimation { duration: 120 } }
                 }
                 Rectangle {
@@ -141,9 +160,9 @@ Item {
                     visible: track.indeterminate
                     height: parent.height
                     width: parent.width * 0.28
-                    radius: 3
-                    color: "#c9cbe0"
-                    opacity: 0.85
+                    radius: 4
+                    color: Theme.accent
+                    opacity: 0.88
                     SequentialAnimation on x {
                         running: track.indeterminate && root.visible
                         loops: Animation.Infinite
@@ -156,8 +175,8 @@ Item {
                 width: parent.width
                 visible: !root.failed
                 text: updateManager.progressText.length > 0 ? updateManager.progressText : updateManager.statusText
-                color: Qt.rgba(1, 1, 1, 0.5)
-                font.pixelSize: 13
+                color: Theme.textFaint
+                font.pixelSize: Theme.fsBody
                 elide: Text.ElideRight
             }
         }

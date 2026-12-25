@@ -27,7 +27,8 @@ GlassCard {
             }
             Text {
                 text: root.title
-                font.pixelSize: 13
+                font.pixelSize: Theme.fsBody
+                font.weight: Font.DemiBold
                 color: Theme.textDim
             }
         }

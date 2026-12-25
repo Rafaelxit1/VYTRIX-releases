@@ -90,7 +90,7 @@ int main(int argc, char **argv)
         QJsonObject o{{"tag_name", tag}, {"prerelease", pre}, {"draft", false}, {"body", "notas"}};
         QJsonArray assets;
         if (withAssets) {
-            const QString base = "http://" + host + "/Rafaelxit1/VYTRIX/releases/download/" + tag + "/";
+            const QString base = "http://" + host + "/Rafaelxit1/VYTRIX-releases/releases/download/" + tag + "/";
             assets.append(QJsonObject{{"name", "VYTRIX-win-x64.zip"}, {"browser_download_url", base + "VYTRIX-win-x64.zip"}, {"size", good.size()}, {"state", "uploaded"}});
             assets.append(QJsonObject{{"name", "release-manifest.json"}, {"browser_download_url", base + "release-manifest.json"}, {"size", 300}, {"state", "uploaded"}});
         }
@@ -102,6 +102,10 @@ int main(int argc, char **argv)
     Q_UNUSED(release); Q_UNUSED(dir); Q_UNUSED(badSha); Q_UNUSED(incomplete); Q_UNUSED(goodSha); Q_UNUSED(setScenario);
 
     // O servidor (tests/update_server.py) fornece os cenários; ver run_update_tests.sh.
+    check(QString::fromLatin1(vytrix::update::kRepoOwner) == "Rafaelxit1"
+              && QString::fromLatin1(vytrix::update::kRepoName) == "VYTRIX-releases",
+          "atualizador aponta para Rafaelxit1/VYTRIX-releases");
+
     QTemporaryDir data;
     UpdateManager m(data.path());
     qputenv("VYTRIX_UPDATE_TEST_API", ("http://" + host + "/api").toUtf8());
@@ -132,6 +136,18 @@ int main(int argc, char **argv)
     setScenario("badmanifest");
     m.checkForUpdates();
     check(waitFor(m, [&] { return m.state() != UpdateManager::Checking; }) && !m.updateAvailable(), "manifesto incoerente: não oferece");
+    // 4b. Sem releases vs repositório privado (ambos devolvem 404 em /releases/latest)
+    setScenario("noreleases");
+    m.checkForUpdates();
+    check(waitFor(m, [&] { return m.state() != UpdateManager::Checking; }) && m.state() == UpdateManager::UpToDate
+              && m.statusText().contains("não há versões"),
+          "repositório acessível sem releases: ainda não há versões");
+    setScenario("private");
+    m.checkForUpdates();
+    check(waitFor(m, [&] { return m.state() != UpdateManager::Checking; }) && m.state() == UpdateManager::Idle
+              && m.statusText().contains("privado") && !m.updateAvailable(),
+          "repositório privado: 404 não é tratado como 'sem versões'");
+
     // 5. Sem ligação
     qputenv("VYTRIX_UPDATE_TEST_API", "http://127.0.0.1:1/api");
     m.checkForUpdates();

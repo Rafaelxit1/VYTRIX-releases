@@ -56,15 +56,18 @@ add_library(vytrix_core STATIC
     Net/ConnectionsManager.h
     Memory/MemoryManager.cpp
     Memory/MemoryManager.h
+    Memory/MemoryCleanPolicy.h
     Network/NetworkManager.cpp
     Network/NetworkManager.h
     Gaming/GameAgentManager.cpp
     Gaming/GameAgentManager.h
     Gaming/GameAgentPolicy.h
+    Gaming/GameLibraryPolicy.h
     Performance/TelemetryManager.cpp
     Performance/TelemetryManager.h
     Performance/TelemetryPolicy.h
     Network/NetworkPolicy.h
+    Network/GameTrafficPolicy.h
     Maintenance/MaintenancePolicy.h
     Maintenance/SystemCleanerManager.cpp
     Maintenance/SystemCleanerManager.h

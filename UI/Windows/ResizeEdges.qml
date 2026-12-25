@@ -17,6 +17,7 @@ Item {
         HoverHandler { id: hover }
         DragHandler {
             target: null
+            grabPermissions: PointerHandler.CanTakeOverFromItems | PointerHandler.CanTakeOverFromHandlersOfDifferentType
             onActiveChanged: if (active && edge.win) edge.win.startSystemResize(edge.edges)
         }
     }

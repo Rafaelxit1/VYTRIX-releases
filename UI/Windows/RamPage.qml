@@ -7,19 +7,20 @@ PageBase {
     id: root
 
     title: "Memória"
-    subtitle: "Mede a memória e as aplicações reais — fecha apenas o que escolheres, com confirmação"
+    subtitle: "Limpeza segura de RAM: apara working sets sem fechar aplicações"
 
     property string confirmName: ""
     property bool showAll: false
+    property bool addingExclusion: false
+    property string exclusionDraft: ""
 
     onVisibleChanged: memoryManager.active = visible
     Component.onCompleted: memoryManager.active = visible
 
-    readonly property color pressureTone: memoryManager.pressureLevel >= 3 ? Theme.danger
-        : memoryManager.pressureLevel === 2 ? Theme.warning : memoryManager.pressureLevel === 1 ? Theme.accent : Theme.success
-    readonly property var pressureNames: ["Baixa", "Moderada", "Alta", "Crítica"]
-
-    function gb(v) { return memoryManager.hasData ? Number(v).toFixed(1) : "—" }
+    function gb(v) {
+        return memoryManager.hasData ? Number(v).toFixed(1) : "—";
+    }
+    readonly property real usedRatio: memoryManager.hasData && memoryManager.totalGb > 0 ? Math.max(0, Math.min(1, memoryManager.usedGb / memoryManager.totalGb)) : 0
 
     Flickable {
         anchors.fill: parent
@@ -27,91 +28,462 @@ PageBase {
         contentWidth: width
         contentHeight: col.implicitHeight + 8
         boundsBehavior: Flickable.StopAtBounds
-        Controls.ScrollBar.vertical: GlassScrollBar { }
+        interactive: true
+        flickableDirection: Flickable.VerticalFlick
+        Controls.ScrollBar.vertical: GlassScrollBar {}
 
         ColumnLayout {
             id: col
             width: parent.width
-            spacing: 12
+            spacing: Theme.gap
 
             GlassCard {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 56
                 visible: !memoryManager.supported
                 hoverable: false
-                Text { anchors.fill: parent; verticalAlignment: Text.AlignVCenter; wrapMode: Text.WordWrap
-                    text: "As métricas de memória só estão disponíveis no Windows."; color: Theme.warning; font.pixelSize: 12 }
-            }
-
-            GridLayout {
-                Layout.fillWidth: true
-                columns: width > 760 ? 4 : 2
-                columnSpacing: 10
-                rowSpacing: 10
-                StatTile { Layout.fillWidth: true; title: "RAM física"; value: memoryManager.hasData ? memoryManager.totalGb : -1; unit: "GB"; hint: "total instalado"
-                    help: "Memória física total reportada pelo Windows (GlobalMemoryStatusEx)." }
-                StatTile { Layout.fillWidth: true; title: "Em utilização"; value: memoryManager.hasData ? memoryManager.usedGb : -1; unit: "GB"
-                    hint: memoryManager.hasData ? memoryManager.usedPct.toFixed(0) + " % da RAM" : "—"
-                    help: "Total menos a memória disponível. Inclui a cache do Windows, que é libertada automaticamente quando as aplicações precisam." }
-                StatTile { Layout.fillWidth: true; title: "Disponível"; value: memoryManager.hasData ? memoryManager.availGb : -1; unit: "GB"; hint: "livre + cache reutilizável"
-                    tone: Theme.success
-                    help: "Memória que o Windows pode dar já a uma aplicação (inclui a lista standby/cache). Memória «livre» a zero é normal e saudável." }
-                StatTile { Layout.fillWidth: true; title: "Commit"; value: memoryManager.hasData ? memoryManager.commitUsedGb : -1; unit: "GB"
-                    hint: memoryManager.hasData ? "de " + memoryManager.commitLimitGb.toFixed(1) + " GB (" + memoryManager.commitPct.toFixed(0) + " %)" : "—"
-                    help: "Memória virtual comprometida (RAM + ficheiro de paginação) face ao limite do sistema. Se se aproximar do limite, as aplicações podem falhar." }
-            }
-
-            GlassCard {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 200
-                hoverable: false
-                ColumnLayout {
+                Text {
                     anchors.fill: parent
-                    spacing: 6
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Text { text: "Pressão de memória"; color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold }
-                        HelpTip { text: "Calculada com vários indicadores (memória disponível e commit), não com uma percentagem isolada. Não inclui paginação porque o VYTRIX ainda não tem uma métrica fiável dela." }
-                        RiskChip { visible: memoryManager.hasData; customText: root.pressureNames[memoryManager.pressureLevel]; customColor: root.pressureTone }
-                        Item { Layout.fillWidth: true }
-                        Text { text: memoryManager.hasData ? "Atualizado às " + memoryManager.updatedAt : "A medir…"; color: Theme.textDim; font.pixelSize: 11 }
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        text: memoryManager.hasData ? memoryManager.pressureText : "A recolher a primeira medição…"
-                        color: Theme.textDim; font.pixelSize: 11; wrapMode: Text.WordWrap
-                    }
-                    RttChart {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        unit: "%"
-                        emptyText: "A recolher histórico (uma medição a cada 3 s com esta página aberta)"
-                        lineColor: Theme.accent
-                        lineColor2: Theme.warning
-                        values: { var a = []; for (var i = 0; i < memoryManager.history.length; ++i) a.push(memoryManager.history[i].used); return a }
-                        values2: { var b = []; for (var j = 0; j < memoryManager.history.length; ++j) b.push(memoryManager.history[j].commit); return b }
-                    }
-                    Text { text: "Linha roxa: RAM em utilização · linha laranja: commit"; color: Theme.textDim; font.pixelSize: 11 }
+                    verticalAlignment: Text.AlignVCenter
+                    wrapMode: Text.WordWrap
+                    text: "As métricas e a limpeza de memória só estão disponíveis no Windows."
+                    color: Theme.warning
+                    font.pixelSize: 12
                 }
             }
 
             GlassCard {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 62
-                visible: memoryManager.lastAction !== ""
+                Layout.preferredHeight: 168
                 hoverable: false
-                Text { anchors.fill: parent; verticalAlignment: Text.AlignVCenter; wrapMode: Text.WordWrap
-                    text: memoryManager.lastAction; color: Theme.text; font.pixelSize: 12 }
+                ColumnLayout {
+                    anchors.fill: parent
+                    spacing: 12
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 10
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 2
+                            Text {
+                                text: "Limpeza de RAM"
+                                color: Theme.text
+                                font.pixelSize: 18
+                                font.weight: Font.DemiBold
+                            }
+                            Text {
+                                text: memoryManager.lastCleanedLabel + (memoryManager.lastFreedText !== "" ? " · " + memoryManager.lastFreedText : "")
+                                color: Theme.textDim
+                                font.pixelSize: 12
+                            }
+                        }
+                        GlassButton {
+                            text: memoryManager.busy ? "A limpar…" : "Limpar"
+                            primary: true
+                            busy: memoryManager.busy
+                            enabled: memoryManager.supported && !memoryManager.busy
+                            onClicked: memoryManager.cleanRam()
+                        }
+                    }
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 10
+                        radius: 5
+                        color: Theme.chip
+                        Rectangle {
+                            width: parent.width * root.usedRatio
+                            height: parent.height
+                            radius: 5
+                            color: Theme.accent
+                        }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Rectangle {
+                            width: 8
+                            height: 8
+                            radius: 4
+                            color: Theme.accent
+                        }
+                        Text {
+                            text: "Usado " + root.gb(memoryManager.usedGb) + " GB"
+                            color: Theme.text
+                            font.pixelSize: 12
+                        }
+                        Rectangle {
+                            width: 8
+                            height: 8
+                            radius: 4
+                            color: Theme.success
+                        }
+                        Text {
+                            text: "Livre " + root.gb(memoryManager.availGb) + " GB"
+                            color: Theme.text
+                            font.pixelSize: 12
+                        }
+                        Item {
+                            Layout.fillWidth: true
+                        }
+                        Text {
+                            text: memoryManager.hasData ? memoryManager.totalGb.toFixed(0) + " GB total" : "— GB total"
+                            color: Theme.textDim
+                            font.pixelSize: 12
+                        }
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        color: Theme.textDim
+                        font.pixelSize: 11
+                        text: "A limpeza pede ao Windows para aparar o working set de processos de utilizador elegíveis. Não fecha nem termina aplicações. Processos do sistema, serviços, anti-cheats, o VYTRIX e a lista de permissões ficam de fora."
+                    }
+                }
             }
 
             RowLayout {
                 Layout.fillWidth: true
-                Text { text: "Aplicações por memória (Working Set)"; color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold }
-                HelpTip { text: "Working Set = parte da memória de cada aplicação que está agora na RAM. «Privada» é a que não é partilhada. Aplicações com vários processos (ex.: navegadores) são somadas." }
-                Item { Layout.fillWidth: true }
-                Text { text: "Só aplicações com janela"; color: Theme.textDim; font.pixelSize: 11 }
-                GlassToggle { status: root.showAll ? "off" : "on"; onToggleRequested: (w) => root.showAll = !w }
-                GlassButton { text: "Analisar agora"; primary: true; enabled: !memoryManager.busy; onClicked: memoryManager.refresh() }
+                spacing: Theme.gap
+
+                GlassCard {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 248
+                    hoverable: false
+                    ColumnLayout {
+                        anchors.fill: parent
+                        spacing: 10
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text {
+                                text: "Rotina"
+                                color: Theme.text
+                                font.pixelSize: 15
+                                font.weight: Font.DemiBold
+                            }
+                            HelpTip {
+                                text: "A rotina usa a mesma limpeza segura do botão Limpar. Nunca fecha aplicações."
+                            }
+                            Item {
+                                Layout.fillWidth: true
+                            }
+                            Text {
+                                text: "Automatizar limpezas"
+                                color: Theme.textDim
+                                font.pixelSize: 12
+                            }
+                            GlassToggle {
+                                status: memoryManager.autoCleanEnabled ? "on" : "off"
+                                onToggleRequested: wanted => memoryManager.autoCleanEnabled = wanted
+                            }
+                        }
+                        Text {
+                            text: "Executar quando:"
+                            color: Theme.textDim
+                            font.pixelSize: 12
+                        }
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 36
+                            radius: Theme.radiusSm
+                            color: memoryManager.autoCleanTrigger === "game" ? Theme.chip : "transparent"
+                            border.width: 1
+                            border.color: Theme.glassBorder
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 10
+                                anchors.rightMargin: 10
+                                Rectangle {
+                                    width: 14
+                                    height: 14
+                                    radius: 7
+                                    border.width: 2
+                                    border.color: memoryManager.autoCleanTrigger === "game" ? Theme.accent : Theme.textDim
+                                    Rectangle {
+                                        anchors.centerIn: parent
+                                        width: 6
+                                        height: 6
+                                        radius: 3
+                                        visible: memoryManager.autoCleanTrigger === "game"
+                                        color: Theme.accent
+                                    }
+                                }
+                                Text {
+                                    text: "uma sessão de jogo começa"
+                                    color: Theme.text
+                                    font.pixelSize: 12
+                                    Layout.fillWidth: true
+                                }
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                preventStealing: false
+                                onClicked: memoryManager.autoCleanTrigger = "game"
+                            }
+                        }
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 36
+                            radius: Theme.radiusSm
+                            color: memoryManager.autoCleanTrigger === "threshold" ? Theme.chip : "transparent"
+                            border.width: 1
+                            border.color: Theme.glassBorder
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 10
+                                anchors.rightMargin: 10
+                                spacing: 8
+                                Rectangle {
+                                    width: 14
+                                    height: 14
+                                    radius: 7
+                                    border.width: 2
+                                    border.color: memoryManager.autoCleanTrigger === "threshold" ? Theme.accent : Theme.textDim
+                                    Rectangle {
+                                        anchors.centerIn: parent
+                                        width: 6
+                                        height: 6
+                                        radius: 3
+                                        visible: memoryManager.autoCleanTrigger === "threshold"
+                                        color: Theme.accent
+                                    }
+                                }
+                                Text {
+                                    text: "a utilização passa de 80%"
+                                    color: Theme.text
+                                    font.pixelSize: 12
+                                    Layout.fillWidth: true
+                                }
+                                Rectangle {
+                                    Layout.preferredWidth: 148
+                                    Layout.preferredHeight: 28
+                                    radius: 6
+                                    color: Theme.chip
+                                    border.width: 1
+                                    border.color: Theme.glassBorder
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: memoryManager.autoCleanIntervalMinutes === 15 ? "A cada 15 min" : memoryManager.autoCleanIntervalMinutes === 30 ? "A cada 30 min" : memoryManager.autoCleanIntervalMinutes === 120 ? "A cada 2 horas" : "Uma vez por hora"
+                                        color: Theme.text
+                                        font.pixelSize: 11
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        preventStealing: false
+                                        onClicked: {
+                                            var m = memoryManager.autoCleanIntervalMinutes;
+                                            memoryManager.autoCleanIntervalMinutes = m === 15 ? 30 : m === 30 ? 60 : m === 60 ? 120 : 15;
+                                        }
+                                    }
+                                }
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                anchors.rightMargin: 156
+                                preventStealing: false
+                                onClicked: memoryManager.autoCleanTrigger = "threshold"
+                            }
+                        }
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 44
+                            radius: Theme.radiusSm
+                            color: Theme.chip
+                            Text {
+                                anchors.fill: parent
+                                anchors.margins: 10
+                                wrapMode: Text.WordWrap
+                                color: Theme.textDim
+                                font.pixelSize: 11
+                                text: "A limpeza é rápida, mas o sistema pode ficar um pouco mais lento enquanto os working sets voltam a encher."
+                            }
+                        }
+                    }
+                }
+
+                GlassCard {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 248
+                    hoverable: false
+                    ColumnLayout {
+                        anchors.fill: parent
+                        spacing: 10
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text {
+                                text: "Lista de permissões"
+                                color: Theme.text
+                                font.pixelSize: 15
+                                font.weight: Font.DemiBold
+                            }
+                            HelpTip {
+                                text: "Aplicações nesta lista nunca têm o working set aparado. Indica o nome do executável, por exemplo Discord.exe."
+                            }
+                            Item {
+                                Layout.fillWidth: true
+                            }
+                            GlassButton {
+                                text: "+ Adicionar"
+                                onClicked: root.addingExclusion = true
+                            }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            visible: root.addingExclusion
+                            InputBox {
+                                id: exclusionField
+                                Layout.fillWidth: true
+                                placeholder: "Nome do executável ou caminho"
+                                text: root.exclusionDraft
+                                onEdited: root.exclusionDraft = text
+                                onAccepted: {
+                                    if (memoryManager.addExclusion(text)) {
+                                        root.exclusionDraft = "";
+                                        text = "";
+                                        root.addingExclusion = false;
+                                    }
+                                }
+                            }
+                            GlassButton {
+                                text: "Guardar"
+                                primary: true
+                                onClicked: {
+                                    if (memoryManager.addExclusion(exclusionField.text)) {
+                                        exclusionField.text = "";
+                                        root.exclusionDraft = "";
+                                        root.addingExclusion = false;
+                                    }
+                                }
+                            }
+                        }
+                        Flickable {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            clip: true
+                            contentWidth: width
+                            contentHeight: exclusionCol.implicitHeight
+                            boundsBehavior: Flickable.StopAtBounds
+                            interactive: true
+                            flickableDirection: Flickable.VerticalFlick
+                            Controls.ScrollBar.vertical: GlassScrollBar {}
+                            visible: memoryManager.exclusions.length > 0
+                            Column {
+                                id: exclusionCol
+                                width: parent.width
+                                spacing: 6
+                                Repeater {
+                                    model: memoryManager.exclusions
+                                    delegate: Rectangle {
+                                        required property string modelData
+                                        width: exclusionCol.width
+                                        height: 32
+                                        radius: Theme.radiusSm
+                                        color: Theme.chip
+                                        RowLayout {
+                                            anchors.fill: parent
+                                            anchors.leftMargin: 10
+                                            anchors.rightMargin: 6
+                                            Text {
+                                                Layout.fillWidth: true
+                                                text: modelData
+                                                color: Theme.text
+                                                font.pixelSize: 12
+                                                elide: Text.ElideRight
+                                            }
+                                            GlassButton {
+                                                text: "Remover"
+                                                onClicked: memoryManager.removeExclusion(modelData)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            visible: memoryManager.exclusions.length === 0 && !root.addingExclusion
+                            spacing: 6
+                            Item {
+                                Layout.fillHeight: true
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignHCenter
+                                text: "Nenhuma exceção adicionada"
+                                color: Theme.text
+                                font.pixelSize: 13
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignHCenter
+                                wrapMode: Text.WordWrap
+                                text: "Mantém as tuas aplicações essenciais intactas"
+                                color: Theme.textDim
+                                font.pixelSize: 12
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignHCenter
+                                text: "Prefere não limpar um aplicativo específico? Adicionar aplicativo"
+                                color: Theme.accent
+                                font.pixelSize: 12
+                                MouseArea {
+                                    anchors.fill: parent
+                                    preventStealing: false
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.addingExclusion = true
+                                }
+                            }
+                            Item {
+                                Layout.fillHeight: true
+                            }
+                        }
+                    }
+                }
+            }
+
+            GlassCard {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 56
+                visible: memoryManager.lastAction !== ""
+                hoverable: false
+                Text {
+                    anchors.fill: parent
+                    verticalAlignment: Text.AlignVCenter
+                    wrapMode: Text.WordWrap
+                    text: memoryManager.lastAction
+                    color: Theme.text
+                    font.pixelSize: 12
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Text {
+                    text: "Aplicações por memória"
+                    color: Theme.text
+                    font.pixelSize: 14
+                    font.weight: Font.DemiBold
+                }
+                HelpTip {
+                    text: "Working Set = parte da memória de cada aplicação que está agora na RAM. Fechar continua a ser um pedido normal (WM_CLOSE), separado da limpeza."
+                }
+                Item {
+                    Layout.fillWidth: true
+                }
+                Text {
+                    text: "Só aplicações com janela"
+                    color: Theme.textDim
+                    font.pixelSize: 11
+                }
+                GlassToggle {
+                    status: root.showAll ? "off" : "on"
+                    onToggleRequested: w => root.showAll = !w
+                }
+                GlassButton {
+                    text: "Analisar agora"
+                    enabled: !memoryManager.busy
+                    onClicked: memoryManager.refresh()
+                }
             }
 
             Repeater {
@@ -123,8 +495,6 @@ PageBase {
                     Layout.preferredHeight: visible ? (root.confirmName === modelData.id ? 112 : 62) : 0
                     hoverable: false
                     padding: 12
-                    Behavior on Layout.preferredHeight { NumberAnimation { duration: Theme.fast } }
-
                     ColumnLayout {
                         anchors.fill: parent
                         spacing: 8
@@ -136,23 +506,24 @@ PageBase {
                                 spacing: 1
                                 Text {
                                     text: modelData.name + (modelData.count > 1 ? "  ×" + modelData.count : "")
-                                    color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold; elide: Text.ElideRight
+                                    color: Theme.text
+                                    font.pixelSize: 13
+                                    font.weight: Font.DemiBold
+                                    elide: Text.ElideRight
                                 }
                                 Text {
                                     Layout.fillWidth: true
-                                    text: modelData.accessDenied ? "Acesso não permitido às métricas deste processo"
-                                        : modelData.workingMb.toFixed(0) + " MB em RAM · " + modelData.privateMb.toFixed(0) + " MB privada · CPU " + modelData.cpuPct.toFixed(1) + " %"
-                                          + (modelData.publisher !== "" ? " · " + modelData.publisher : "")
-                                          + (modelData.serviceHost && modelData.services !== "" ? " · serviços: " + modelData.services : "")
-                                    color: Theme.textDim; font.pixelSize: 11; elide: Text.ElideRight
+                                    text: modelData.accessDenied ? "Acesso não permitido às métricas deste processo" : modelData.workingMb.toFixed(0) + " MB em RAM · " + modelData.privateMb.toFixed(0) + " MB privada · CPU " + modelData.cpuPct.toFixed(1) + " %"
+                                    color: Theme.textDim
+                                    font.pixelSize: 11
+                                    elide: Text.ElideRight
                                 }
                             }
-                            RiskChip { visible: modelData.foreground; customText: "Em primeiro plano"; customColor: Theme.accent }
-                            RiskChip { visible: modelData.isProtected; customText: "Protegido"; customColor: Theme.danger }
-                            RiskChip { visible: modelData.serviceHost && !modelData.isProtected; customText: "Serviço"; customColor: Theme.info }
-                            RiskChip { visible: modelData.suspicious; customText: "Identidade a verificar"; customColor: Theme.warning }
-                            RiskChip { visible: modelData.autostart; customText: "Arranca com o Windows"; customColor: Theme.textDim }
-                            RiskChip { visible: !modelData.hasWindow && !modelData.isProtected && !modelData.serviceHost; customText: "Segundo plano"; customColor: Theme.textDim }
+                            RiskChip {
+                                visible: modelData.isProtected
+                                customText: "Protegido"
+                                customColor: Theme.danger
+                            }
                             GlassButton {
                                 text: "Fechar…"
                                 visible: modelData.canClose
@@ -169,11 +540,21 @@ PageBase {
                                 wrapMode: Text.WordWrap
                                 font.pixelSize: 11
                                 color: Theme.warning
-                                text: "Vai ser pedido o fecho normal a " + modelData.name + " (" + modelData.path + "). Alterações não guardadas podem perder-se; se a aplicação pedir para guardar, o VYTRIX não força o fecho."
-                                    + (modelData.foreground ? " Está em primeiro plano." : "")
+                                text: "Vai ser pedido o fecho normal a " + modelData.name + ". O VYTRIX não força o fecho."
                             }
-                            GlassButton { text: "Confirmar fecho"; danger: true; onClicked: { var n = modelData.id; root.confirmName = ""; memoryManager.closeGroup(n) } }
-                            GlassButton { text: "Cancelar"; onClicked: root.confirmName = "" }
+                            GlassButton {
+                                text: "Confirmar fecho"
+                                danger: true
+                                onClicked: {
+                                    var n = modelData.id;
+                                    root.confirmName = "";
+                                    memoryManager.closeGroup(n);
+                                }
+                            }
+                            GlassButton {
+                                text: "Cancelar"
+                                onClicked: root.confirmName = ""
+                            }
                         }
                     }
                 }
@@ -181,22 +562,31 @@ PageBase {
 
             GlassCard {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 104
+                Layout.preferredHeight: 72
                 hoverable: false
                 RowLayout {
                     anchors.fill: parent
                     spacing: 12
                     ColumnLayout {
                         Layout.fillWidth: true
-                        Text { text: "Libertar recursos do VYTRIX"; color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold }
+                        Text {
+                            text: "Temporários do VYTRIX"
+                            color: Theme.text
+                            font.pixelSize: 13
+                            font.weight: Font.DemiBold
+                        }
                         Text {
                             Layout.fillWidth: true
                             wrapMode: Text.WordWrap
-                            color: Theme.textDim; font.pixelSize: 11
-                            text: "Apaga apenas cache e ficheiros temporários do próprio VYTRIX (reconstruíveis). Não esvazia a memória do Windows nem de outras aplicações: o VYTRIX não usa EmptyWorkingSet em massa nem termina processos. A memória disponível varia com a atividade do Windows; uma variação após uma operação não prova causa."
+                            color: Theme.textDim
+                            font.pixelSize: 11
+                            text: "Apaga apenas cache e ficheiros temporários do próprio VYTRIX."
                         }
                     }
-                    GlassButton { text: "Limpar temporários VYTRIX"; onClicked: memoryManager.cleanOwnTemp() }
+                    GlassButton {
+                        text: "Limpar temporários"
+                        onClicked: memoryManager.cleanOwnTemp()
+                    }
                 }
             }
         }

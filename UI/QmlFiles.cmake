@@ -50,4 +50,6 @@ set(VYTRIX_QML_FILES
     UI/Components/RouteSettingControl.qml
     UI/Components/NetworkRoutingRows.qml
     UI/Windows/GamingRoutePage.qml
+    UI/Components/GameCover.qml
+    UI/Components/AmbientBackground.qml
 )

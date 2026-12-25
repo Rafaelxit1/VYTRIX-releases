@@ -30,7 +30,7 @@ PageBase {
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: 14
+        spacing: Theme.gap
 
         // Aviso: alguns tweaks precisam de administrador
         GlassCard {
@@ -42,12 +42,12 @@ PageBase {
 
             RowLayout {
                 anchors.fill: parent
-                spacing: 14
+                spacing: Theme.gap
                 Text {
                     Layout.fillWidth: true
                     text: "Estás sem privilégios de administrador. Os tweaks do utilizador funcionam; os do sistema (etiqueta “Administrador”) precisam de reiniciar com permissão."
                     wrapMode: Text.WordWrap
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.fsBody - 1
                     color: Theme.textDim
                 }
                 GlassButton {
@@ -62,7 +62,7 @@ PageBase {
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 40
-            radius: 20
+            radius: Theme.radius
             color: Theme.chip
             border.width: 1
             border.color: find.activeFocus ? Theme.accent : Theme.glassBorder
@@ -70,7 +70,7 @@ PageBase {
             Text {
                 id: lens
                 anchors.left: parent.left
-                anchors.leftMargin: 16
+                anchors.leftMargin: 14
                 anchors.verticalCenter: parent.verticalCenter
                 text: "\uE721"
                 font.family: Theme.iconFont
@@ -82,10 +82,10 @@ PageBase {
                 anchors.left: lens.right
                 anchors.leftMargin: 10
                 anchors.right: parent.right
-                anchors.rightMargin: 10
+                anchors.rightMargin: 12
                 anchors.verticalCenter: parent.verticalCenter
                 color: Theme.text
-                font.pixelSize: 14
+                font.pixelSize: Theme.fsBody + 1
                 clip: true
                 selectByMouse: true
                 onTextChanged: tweakView.search = text
@@ -94,7 +94,7 @@ PageBase {
                     visible: find.text === "" && !find.activeFocus
                     text: "Pesquisar tweaks…"
                     color: Theme.textDim
-                    font.pixelSize: 14
+                    font.pixelSize: Theme.fsBody + 1
                 }
             }
         }
@@ -111,10 +111,10 @@ PageBase {
                     required property string modelData
                     readonly property bool active: (modelData === "Todas" ? "" : modelData) === root.selected
 
-                    width: chipText.implicitWidth + 28
-                    height: 32
-                    radius: 16
-                    color: active ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.28) : Theme.chip
+                    width: chipText.implicitWidth + 24
+                    height: 30
+                    radius: Theme.radius
+                    color: active ? Theme.accentSoft : Theme.chip
                     border.width: 1
                     border.color: active ? Theme.accent : Theme.glassBorder
                     Behavior on color { ColorAnimation { duration: Theme.fast } }
@@ -123,12 +123,13 @@ PageBase {
                         id: chipText
                         anchors.centerIn: parent
                         text: chip.modelData
-                        font.pixelSize: 13
+                        font.pixelSize: Theme.fsBody
                         font.weight: chip.active ? Font.DemiBold : Font.Normal
                         color: chip.active ? Theme.text : Theme.textDim
                     }
                     MouseArea {
                         anchors.fill: parent
+                        preventStealing: false
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
                             root.selected = chip.modelData === "Todas" ? "" : chip.modelData
@@ -156,6 +157,7 @@ PageBase {
         }
 
         Controls.ScrollView {
+            id: tweakScroll
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
@@ -165,6 +167,7 @@ PageBase {
 
             Column {
                 width: parent.width
+                spacing: Theme.gap
                 Flow {
                     id: tweakFlow
                     width: parent.width

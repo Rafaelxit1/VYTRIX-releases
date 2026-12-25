@@ -246,6 +246,23 @@ QUrl UpdateManager::apiUrl() const
     return QUrl(m_beta ? base + QStringLiteral("?per_page=20") : base + QStringLiteral("/latest"));
 }
 
+QUrl UpdateManager::repoApiUrl() const
+{
+#ifdef VYTRIX_UPDATE_TESTING
+    const QByteArray repoOverride = qgetenv("VYTRIX_UPDATE_TEST_REPO");
+    if (!repoOverride.isEmpty()) return QUrl(QString::fromUtf8(repoOverride));
+    const QByteArray apiOverride = qgetenv("VYTRIX_UPDATE_TEST_API");
+    if (!apiOverride.isEmpty()) {
+        QUrl url(QString::fromUtf8(apiOverride));
+        url.setPath(QStringLiteral("/repo"));
+        url.setQuery(QString());
+        return url;
+    }
+#endif
+    return QUrl(QStringLiteral("https://api.github.com/repos/%1/%2")
+                    .arg(QString::fromLatin1(kRepoOwner), QString::fromLatin1(kRepoName)));
+}
+
 QNetworkRequest UpdateManager::makeRequest(const QUrl &url, bool json) const
 {
     QNetworkRequest req(url);
@@ -285,8 +302,10 @@ void UpdateManager::onReleasesReply(QNetworkReply *reply)
     };
 
     const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    // 404 em /releases/latest tanto pode ser "ainda não há release" como repositório privado
+    // (o GitHub esconde repositórios privados atrás de 404 quando o pedido não está autenticado).
     if (status == 404) {
-        setState(UpToDate, QStringLiteral("Ainda não há versões publicadas."));
+        probeRepositoryAccess();
         return;
     }
     if (reply->error() != QNetworkReply::NoError || status != 200) { quietFail(networkMessage(reply)); return; }
@@ -317,6 +336,48 @@ void UpdateManager::onReleasesReply(QNetworkReply *reply)
     }
     m_release = latest;
     fetchManifest();
+}
+
+void UpdateManager::probeRepositoryAccess()
+{
+    QNetworkReply *reply = m_network.get(makeRequest(repoApiUrl(), true));
+    m_reply = reply;
+    connect(reply, &QNetworkReply::finished, this, [this, reply] { onRepoProbeReply(reply); });
+}
+
+void UpdateManager::onRepoProbeReply(QNetworkReply *reply)
+{
+    reply->deleteLater();
+    if (m_state != Checking || reply != m_reply) return;
+
+    auto quietFail = [&](const QString &msg) {
+        qCInfo(lcUpdate) << "Verificação de atualizações:" << msg;
+        setState(Idle, msg);
+        if (!m_silentCheck) emit notice(QStringLiteral("info"), QStringLiteral("Atualizações"), msg);
+    };
+
+    const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    if (status == 200) {
+        setState(UpToDate, m_beta ? QStringLiteral("Ainda não há versões publicadas.")
+                                  : QStringLiteral("Ainda não há versões estáveis publicadas."));
+        return;
+    }
+    if (status == 404) {
+        const QString msg = QStringLiteral(
+            "O GitHub recusou o acesso às releases de %1/%2. "
+            "Pedidos sem autenticação recebem 404 quando o repositório é privado. "
+            "Torna o repositório público para o atualizador funcionar.")
+                                .arg(QString::fromLatin1(kRepoOwner), QString::fromLatin1(kRepoName));
+        qCWarning(lcUpdate) << msg;
+        setState(Idle, msg);
+        // Mesmo na verificação de arranque: sem isto o botão Update nunca aparece e ninguém percebe porquê.
+        emit notice(QStringLiteral("warning"), QStringLiteral("Atualizações indisponíveis"), msg);
+        return;
+    }
+    if (reply->error() != QNetworkReply::NoError || status != 200) {
+        quietFail(networkMessage(reply));
+        return;
+    }
 }
 
 void UpdateManager::fetchManifest()

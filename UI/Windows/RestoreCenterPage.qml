@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import Vytrix.UI
 
@@ -101,6 +102,10 @@ Item {
                         height: parent.height - 32
                         clip: true
                         spacing: 8
+                        interactive: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        flickableDirection: Flickable.VerticalFlick
+                        Controls.ScrollBar.vertical: GlassScrollBar { }
                         model: restoreView
 
                         delegate: Rectangle {
@@ -165,6 +170,10 @@ Item {
                         height: parent.height - 32
                         clip: true
                         spacing: 6
+                        interactive: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        flickableDirection: Flickable.VerticalFlick
+                        Controls.ScrollBar.vertical: GlassScrollBar { }
                         model: tweaks.history
 
                         delegate: Item {

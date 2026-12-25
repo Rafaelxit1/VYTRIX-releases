@@ -28,6 +28,8 @@ Item {
         clip: true
         spacing: Theme.sp2
         boundsBehavior: Flickable.StopAtBounds
+        interactive: true
+        flickableDirection: Flickable.VerticalFlick
         headerPositioning: ListView.InlineHeader
         Controls.ScrollBar.vertical: GlassScrollBar { }
         model: serviceOptimizer.entries
@@ -344,6 +346,9 @@ Item {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         clip: true
+                        interactive: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        flickableDirection: Flickable.VerticalFlick
                         model: serviceOptimizer.results
                         Controls.ScrollBar.vertical: GlassScrollBar { }
                         delegate: Text {

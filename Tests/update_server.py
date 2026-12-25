@@ -17,7 +17,7 @@ def good():
     return open(GOOD, "rb").read()
 
 def release(tag, pre, assets=True):
-    base = f"http://{HOST}/Rafaelxit1/VYTRIX/releases/download/{tag}/"
+    base = f"http://{HOST}/Rafaelxit1/VYTRIX-releases/releases/download/{tag}/"
     g = good()
     a = []
     if assets:
@@ -35,7 +35,19 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         p = self.path
         s = scenario()
+        if p.startswith("/repo"):
+            if s == "private":
+                self.send_response(404); self.send_header("Content-Type", "application/json")
+                body = b'{"message":"Not Found"}'
+                self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+                return
+            return self.send_bytes(json.dumps({"full_name": "Rafaelxit1/VYTRIX-releases", "private": False}).encode(), "application/json")
         if p.startswith("/api"):
+            if s in ("noreleases", "private"):
+                self.send_response(404); self.send_header("Content-Type", "application/json")
+                body = b'{"message":"Not Found"}'
+                self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+                return
             if s == "uptodate": obj = release("v0.2.0", False)
             elif s == "newer": obj = release("v0.3.0", False)
             elif s == "noassets": obj = release("v0.3.0", False, assets=False)

@@ -11,7 +11,7 @@
 namespace vytrix::update {
 
 inline constexpr char kRepoOwner[] = "Rafaelxit1";
-inline constexpr char kRepoName[] = "VYTRIX";
+inline constexpr char kRepoName[] = "VYTRIX-releases";
 inline constexpr char kPackageAsset[] = "VYTRIX-win-x64.zip";
 inline constexpr char kManifestAsset[] = "release-manifest.json";
 inline constexpr char kPlatform[] = "windows-x64";

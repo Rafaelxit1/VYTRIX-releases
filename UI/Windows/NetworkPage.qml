@@ -12,17 +12,27 @@ PageBase {
     property string section: "monitor"
     property string monitorTarget: "1.1.1.1"
     readonly property var sectionOptions: [
-        { v: "monitor", t: "Monitor" },
-        { v: "adapters", t: "Adaptadores" },
-        { v: "tcp", t: "TCP global" }
+        {
+            v: "monitor",
+            t: "Monitor"
+        },
+        {
+            v: "adapters",
+            t: "Adaptadores"
+        },
+        {
+            v: "tcp",
+            t: "TCP global"
+        }
     ]
 
     Component.onCompleted: networkManager.refresh()
-    onVisibleChanged: if (visible) networkManager.refresh()
+    onVisibleChanged: if (visible)
+        networkManager.refresh()
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: 14
+        spacing: Theme.gap
 
         RowLayout {
             Layout.fillWidth: true
@@ -31,10 +41,12 @@ PageBase {
             Segmented {
                 options: root.sectionOptions
                 current: root.section
-                onPicked: (value) => root.section = value
+                onPicked: value => root.section = value
             }
 
-            Item { Layout.fillWidth: true }
+            Item {
+                Layout.fillWidth: true
+            }
 
             Text {
                 text: networkManager.status
@@ -56,7 +68,11 @@ PageBase {
             kind: "warning"
             title: "Alterações de rede precisam de administrador"
             text: "A análise não altera a ligação. Para DNS, TCP ou registo por adaptador, reinicia o VYTRIX como administrador."
-            GlassButton { text: "Reiniciar como administrador"; primary: true; onClicked: core.restartAsAdmin() }
+            GlassButton {
+                text: "Reiniciar como administrador"
+                primary: true
+                onClicked: core.restartAsAdmin()
+            }
         }
 
         GlassCard {
@@ -135,12 +151,49 @@ PageBase {
                 contentWidth: width
                 contentHeight: monitorColumn.implicitHeight
                 boundsBehavior: Flickable.StopAtBounds
-                Controls.ScrollBar.vertical: GlassScrollBar { }
+                interactive: true
+                flickableDirection: Flickable.VerticalFlick
+                Controls.ScrollBar.vertical: GlassScrollBar {}
 
                 ColumnLayout {
                     id: monitorColumn
                     width: parent.width
                     spacing: 12
+
+                    GlassCard {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 108
+                        hoverable: false
+                        ColumnLayout {
+                            anchors.fill: parent
+                            spacing: 6
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Text {
+                                    text: "Prioridade de tráfego do jogo"
+                                    color: Theme.text
+                                    font.pixelSize: 14
+                                    font.weight: Font.DemiBold
+                                }
+                                Item {
+                                    Layout.fillWidth: true
+                                }
+                                GlassButton {
+                                    text: networkManager.gameTrafficPriority ? "Repor" : "Ativar"
+                                    primary: !networkManager.gameTrafficPriority
+                                    enabled: networkManager.isAdmin && networkManager.stateReady
+                                    onClicked: networkManager.setGameTrafficPriority(!networkManager.gameTrafficPriority)
+                                }
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                wrapMode: Text.WordWrap
+                                color: Theme.textDim
+                                font.pixelSize: 11
+                                text: networkManager.gameTrafficStatus + " Políticas QoS reversíveis para o Fortnite e jogos ativos. Netflix e browsers não são marcados."
+                            }
+                        }
+                    }
 
                     GlassCard {
                         Layout.fillWidth: true
@@ -176,7 +229,8 @@ PageBase {
                                         selectionColor: Theme.accent
                                         font.pixelSize: 12
                                         onTextChanged: root.monitorTarget = text
-                                        onAccepted: if (!networkManager.monitoring) networkManager.startMonitor(root.monitorTarget)
+                                        onAccepted: if (!networkManager.monitoring)
+                                            networkManager.startMonitor(root.monitorTarget)
                                     }
                                 }
                                 GlassButton {
@@ -202,8 +256,7 @@ PageBase {
                         StatCard {
                             Layout.fillWidth: true
                             title: "Ping médio"
-                            value: networkManager.pingHistory.length > 0 && networkManager.packetLoss < 100
-                                ? networkManager.pingAverage.toFixed(1) + " ms" : "—"
+                            value: networkManager.pingHistory.length > 0 && networkManager.packetLoss < 100 ? networkManager.pingAverage.toFixed(1) + " ms" : "—"
                             hint: "Média das respostas recebidas"
                             tone: Theme.accent
                         }
@@ -238,7 +291,9 @@ PageBase {
                                     font.pixelSize: 13
                                     font.weight: Font.DemiBold
                                 }
-                                Item { Layout.fillWidth: true }
+                                Item {
+                                    Layout.fillWidth: true
+                                }
                                 Text {
                                     text: networkManager.pingHistory.length + " / 60 amostras"
                                     color: Theme.textDim
@@ -299,7 +354,9 @@ PageBase {
                 contentWidth: width
                 contentHeight: adaptersColumn.implicitHeight
                 boundsBehavior: Flickable.StopAtBounds
-                Controls.ScrollBar.vertical: GlassScrollBar { }
+                interactive: true
+                flickableDirection: Flickable.VerticalFlick
+                Controls.ScrollBar.vertical: GlassScrollBar {}
 
                 ColumnLayout {
                     id: adaptersColumn
@@ -327,7 +384,10 @@ PageBase {
                                         font.weight: Font.DemiBold
                                         elide: Text.ElideRight
                                     }
-                                    RiskChip { risk: modelData.up ? "safe" : "medium"; customText: modelData.status }
+                                    RiskChip {
+                                        risk: modelData.up ? "safe" : "medium"
+                                        customText: modelData.status
+                                    }
                                 }
                                 Text {
                                     Layout.fillWidth: true
@@ -341,18 +401,68 @@ PageBase {
                                     columns: 2
                                     columnSpacing: 18
                                     rowSpacing: 5
-                                    Text { text: "Velocidade"; color: Theme.textDim; font.pixelSize: 11 }
-                                    Text { text: modelData.speedMbps > 0 ? modelData.speedMbps + " Mbps" : "—"; color: Theme.text; font.pixelSize: 11 }
-                                    Text { text: "IPv4"; color: Theme.textDim; font.pixelSize: 11 }
-                                    Text { Layout.fillWidth: true; text: modelData.ipv4 || "—"; color: Theme.text; font.pixelSize: 11; wrapMode: Text.WrapAnywhere }
-                                    Text { text: "Gateway"; color: Theme.textDim; font.pixelSize: 11 }
-                                    Text { Layout.fillWidth: true; text: modelData.gateway || "—"; color: Theme.text; font.pixelSize: 11; wrapMode: Text.WrapAnywhere }
-                                    Text { text: "DNS"; color: Theme.textDim; font.pixelSize: 11 }
-                                    Text { Layout.fillWidth: true; text: modelData.dns || "—"; color: Theme.text; font.pixelSize: 11; wrapMode: Text.WrapAnywhere }
-                                    Text { text: "MAC"; color: Theme.textDim; font.pixelSize: 11 }
-                                    Text { text: modelData.mac || "—"; color: Theme.text; font.pixelSize: 11 }
+                                    Text {
+                                        text: "Velocidade"
+                                        color: Theme.textDim
+                                        font.pixelSize: 11
+                                    }
+                                    Text {
+                                        text: modelData.speedMbps > 0 ? modelData.speedMbps + " Mbps" : "—"
+                                        color: Theme.text
+                                        font.pixelSize: 11
+                                    }
+                                    Text {
+                                        text: "IPv4"
+                                        color: Theme.textDim
+                                        font.pixelSize: 11
+                                    }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: modelData.ipv4 || "—"
+                                        color: Theme.text
+                                        font.pixelSize: 11
+                                        wrapMode: Text.WrapAnywhere
+                                    }
+                                    Text {
+                                        text: "Gateway"
+                                        color: Theme.textDim
+                                        font.pixelSize: 11
+                                    }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: modelData.gateway || "—"
+                                        color: Theme.text
+                                        font.pixelSize: 11
+                                        wrapMode: Text.WrapAnywhere
+                                    }
+                                    Text {
+                                        text: "DNS"
+                                        color: Theme.textDim
+                                        font.pixelSize: 11
+                                    }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: modelData.dns || "—"
+                                        color: Theme.text
+                                        font.pixelSize: 11
+                                        wrapMode: Text.WrapAnywhere
+                                    }
+                                    Text {
+                                        text: "MAC"
+                                        color: Theme.textDim
+                                        font.pixelSize: 11
+                                    }
+                                    Text {
+                                        text: modelData.mac || "—"
+                                        color: Theme.text
+                                        font.pixelSize: 11
+                                    }
                                 }
-                                Rectangle { Layout.fillWidth: true; height: 1; color: Theme.glassBorder }
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    height: 1
+                                    color: Theme.glassBorder
+                                }
                                 RowLayout {
                                     Layout.fillWidth: true
                                     Text {
@@ -366,9 +476,7 @@ PageBase {
                                         text: modelData.nagleChanged ? "Restaurar" : "Configurar Nagle/ACK"
                                         danger: modelData.nagleChanged
                                         enabled: networkManager.isAdmin && networkManager.stateReady && modelData.up && (modelData.nagleChanged || !modelData.nagleOptimized)
-                                        onClicked: modelData.nagleChanged
-                                            ? networkManager.restoreAdapterSettings(modelData.id)
-                                            : networkManager.setNagleOptimization(modelData.id, true)
+                                        onClicked: modelData.nagleChanged ? networkManager.restoreAdapterSettings(modelData.id) : networkManager.setNagleOptimization(modelData.id, true)
                                     }
                                 }
                                 Text {
@@ -412,7 +520,9 @@ PageBase {
                 contentWidth: width
                 contentHeight: tcpColumn.implicitHeight
                 boundsBehavior: Flickable.StopAtBounds
-                Controls.ScrollBar.vertical: GlassScrollBar { }
+                interactive: true
+                flickableDirection: Flickable.VerticalFlick
+                Controls.ScrollBar.vertical: GlassScrollBar {}
 
                 ColumnLayout {
                     id: tcpColumn
@@ -461,12 +571,14 @@ PageBase {
                                         font.pixelSize: 13
                                         font.weight: Font.DemiBold
                                     }
-                                    RiskChip { risk: "safe"; customText: modelData.effectiveSource }
+                                    RiskChip {
+                                        risk: "safe"
+                                        customText: modelData.effectiveSource
+                                    }
                                 }
                                 Text {
                                     Layout.fillWidth: true
-                                    text: "Autotuning: " + (modelData.autotuning === 0 ? "Desativado" : modelData.autotuning === 1 ? "Altamente restrito" : modelData.autotuning === 2 ? "Restrito" : modelData.autotuning === 3 ? "Normal" : modelData.autotuning === 4 ? "Experimental" : "Desconhecido")
-                                          + "   ·   ECN: " + (modelData.ecn === 1 ? "Ativo" : modelData.ecn === 0 ? "Inativo" : "—")
+                                    text: "Autotuning: " + (modelData.autotuning === 0 ? "Desativado" : modelData.autotuning === 1 ? "Altamente restrito" : modelData.autotuning === 2 ? "Restrito" : modelData.autotuning === 3 ? "Normal" : modelData.autotuning === 4 ? "Experimental" : "Desconhecido") + "   ·   ECN: " + (modelData.ecn === 1 ? "Ativo" : modelData.ecn === 0 ? "Inativo" : "—")
                                     color: Theme.textDim
                                     font.pixelSize: 11
                                 }

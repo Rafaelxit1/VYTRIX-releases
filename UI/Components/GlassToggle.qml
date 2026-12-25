@@ -21,6 +21,8 @@ FocusScope {
     implicitWidth: 52
     implicitHeight: 30
     opacity: enabled ? 1 : Theme.disabledOpacity
+    scale: toggleMouse.pressed ? 0.96 : 1
+    Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.OutCubic } }
 
     readonly property color offColor: Theme.dark ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(0.35, 0.4, 0.5, 0.28)
 
@@ -32,7 +34,8 @@ FocusScope {
              : root.status === "processing" ? Theme.accent
              : root.offColor
         border.width: 1
-        border.color: Theme.glassBorder
+        border.color: toggleHover.hovered ? Theme.glassBorderHot : Theme.glassBorder
+        Behavior on border.color { ColorAnimation { duration: Theme.fast } }
 
         Behavior on color { ColorAnimation { duration: Theme.normal } }
 
@@ -42,7 +45,9 @@ FocusScope {
             height: 22
             radius: 11
             anchors.verticalCenter: parent.verticalCenter
-            color: "white"
+            color: "#f7f8fc"
+            border.width: 1
+            border.color: Qt.rgba(0, 0, 0, 0.08)
             x: root.status === "on" ? track.width - width - 4
              : root.status === "processing" ? (track.width - width) / 2
              : 4
@@ -89,7 +94,12 @@ FocusScope {
         visible: root.activeFocus
     }
 
+    HoverHandler {
+        id: toggleHover
+        cursorShape: Qt.PointingHandCursor
+    }
     MouseArea {
+        id: toggleMouse
         anchors.fill: parent
         enabled: root.status !== "processing"
         cursorShape: Qt.PointingHandCursor

@@ -1,4 +1,5 @@
 #include <QApplication>
+#include <QStringList>
 #include <QFont>
 #include <QIcon>
 #include <QMessageBox>
@@ -121,6 +122,13 @@ int main(int argc, char *argv[])
                          core.notifications()->post(success ? QStringLiteral("success") : QStringLiteral("error"),
                                                     title, message);
                      });
+    QObject::connect(&gameAgent, &GameAgentManager::stateChanged, &memoryManager, [&] {
+        memoryManager.notifyGamesRunning(gameAgent.runningCount());
+        QStringList running;
+        for (const QVariant &item : gameAgent.runningGames())
+            running << item.toMap().value(QStringLiteral("imageName")).toString();
+        networkManager.syncGameTrafficTargets(running);
+    });
     QObject::connect(&systemOperations, &SystemOperations::operationFinished, &core,
                      [&core](bool success, const QString &title, const QString &message) {
                          core.notifications()->post(success ? QStringLiteral("success") : QStringLiteral("error"),

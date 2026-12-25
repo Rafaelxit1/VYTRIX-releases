@@ -8,14 +8,16 @@ Item {
     property color hoverColor: Theme.chip
     signal clicked()
 
-    implicitWidth: 46
+    implicitWidth: 44
     implicitHeight: 32
 
     Rectangle {
         anchors.fill: parent
-        radius: 8
+        radius: 9
         color: mouse.containsMouse ? root.hoverColor : "transparent"
         Behavior on color { ColorAnimation { duration: Theme.fast } }
+        scale: mouse.pressed ? 0.94 : 1
+        Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Theme.easeOut } }
     }
 
     Text {
@@ -23,13 +25,14 @@ Item {
         text: root.glyph
         font.family: Theme.iconFont
         font.pixelSize: 11
-        color: Theme.text
+        color: mouse.containsMouse && root.hoverColor === Theme.danger ? "#ffffff" : Theme.text
     }
 
     MouseArea {
         id: mouse
         anchors.fill: parent
         hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
         onClicked: root.clicked()
     }
 }

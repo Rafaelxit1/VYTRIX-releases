@@ -21,7 +21,7 @@ PageBase {
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: 14
+        spacing: Theme.gap
 
         RowLayout {
             Layout.fillWidth: true
@@ -196,6 +196,8 @@ PageBase {
                 contentWidth: width
                 contentHeight: tasksColumn.implicitHeight
                 boundsBehavior: Flickable.StopAtBounds
+                interactive: true
+                flickableDirection: Flickable.VerticalFlick
                 Controls.ScrollBar.vertical: GlassScrollBar { }
 
                 ColumnLayout {
@@ -273,12 +275,14 @@ PageBase {
                 contentWidth: width
                 contentHeight: powerColumn.implicitHeight
                 boundsBehavior: Flickable.StopAtBounds
+                interactive: true
+                flickableDirection: Flickable.VerticalFlick
                 Controls.ScrollBar.vertical: GlassScrollBar { }
 
                 ColumnLayout {
                     id: powerColumn
                     width: parent.width
-                    spacing: 14
+                    spacing: Theme.gap
 
                     GlassCard {
                         Layout.fillWidth: true

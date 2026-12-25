@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls as Controls
 import Vytrix.UI
 
 Item {
@@ -33,7 +34,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: "#99040710"
+        color: Theme.overlayScrim
         opacity: root.opened ? 1 : 0
         MouseArea { anchors.fill: parent; onClicked: root.close() }
     }
@@ -55,8 +56,9 @@ Item {
                 width: parent.width
                 spacing: 10
                 Text {
-                    text: "⌕"
-                    font.pixelSize: 24
+                    text: "\uE721"
+                    font.family: Theme.iconFont
+                    font.pixelSize: 20
                     color: Theme.accent
                     anchors.verticalCenter: parent.verticalCenter
                 }
@@ -120,6 +122,10 @@ Item {
                 height: 230
                 clip: true
                 spacing: 4
+                interactive: true
+                boundsBehavior: Flickable.StopAtBounds
+                flickableDirection: Flickable.VerticalFlick
+                Controls.ScrollBar.vertical: GlassScrollBar { }
                 model: commandModel
                 delegate: Rectangle {
                     id: commandRow
@@ -165,6 +171,7 @@ Item {
                         id: mouse
                         anchors.fill: parent
                         hoverEnabled: true
+                        preventStealing: false
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
                             if (commandRow.action === "navigate") root.navigate(commandRow.pageIndex)
@@ -190,6 +197,10 @@ Item {
                 height: root.query.trim().length >= 2 ? Math.min(contentHeight, 150) : 0
                 clip: true
                 spacing: 3
+                interactive: true
+                boundsBehavior: Flickable.StopAtBounds
+                flickableDirection: Flickable.VerticalFlick
+                Controls.ScrollBar.vertical: GlassScrollBar { }
                 model: tweaks
                 delegate: Rectangle {
                     id: tweakRow
@@ -207,7 +218,7 @@ Item {
                     height: matched ? 48 : 0
                     visible: matched
                     radius: 9
-                    color: mouse.containsMouse ? Theme.chip : "transparent"
+                    color: tweakMouse.containsMouse ? Theme.chip : "transparent"
                     Row {
                         anchors.fill: parent
                         anchors.margins: 10
@@ -222,9 +233,10 @@ Item {
                         }
                     }
                     MouseArea {
-                        id: mouse
+                        id: tweakMouse
                         anchors.fill: parent
                         hoverEnabled: true
+                        preventStealing: false
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
                             root.tweakRequested(tweakRow.tweakId, tweakRow.title)

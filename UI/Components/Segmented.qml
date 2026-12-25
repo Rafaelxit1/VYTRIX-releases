@@ -29,18 +29,18 @@ Rectangle {
                 required property var modelData
                 readonly property bool active: modelData.v === root.current
 
-                width: Math.min(label.implicitWidth + 26, 180)
+                width: Math.min(label.implicitWidth + 28, 188)
                 height: root.height - 8
                 radius: height / 2
-                color: active ? Theme.soft(Theme.accent, 0.34) : (segHover.hovered ? Theme.hoverFill : "transparent")
+                color: active ? Theme.soft(Theme.accent, 0.38) : (segHover.hovered ? Theme.hoverFill : "transparent")
                 border.width: active ? 1 : 0
-                border.color: Theme.accent
+                border.color: Theme.soft(Theme.accent, 0.85)
                 Behavior on color { ColorAnimation { duration: Theme.fast } }
 
                 Accessible.role: Accessible.RadioButton
                 Accessible.name: modelData.t
                 Accessible.checked: active
-                HoverHandler { id: segHover }
+                HoverHandler { id: segHover; cursorShape: Qt.PointingHandCursor }
                 Text {
                     id: label
                     width: parent.width - 16
@@ -49,11 +49,12 @@ Rectangle {
                     anchors.centerIn: parent
                     text: seg.modelData.t
                     font.pixelSize: Theme.fsBody - 1
-                    font.weight: seg.active ? Font.DemiBold : Font.Normal
+                    font.weight: seg.active ? Font.DemiBold : Font.Medium
                     color: seg.active ? Theme.text : Theme.textDim
                 }
                 MouseArea {
                     anchors.fill: parent
+                    preventStealing: false
                     cursorShape: Qt.PointingHandCursor
                     onClicked: root.picked(seg.modelData.v)
                 }

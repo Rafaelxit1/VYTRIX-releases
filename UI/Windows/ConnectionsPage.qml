@@ -50,17 +50,19 @@ PageBase {
         contentWidth: width
         contentHeight: col.implicitHeight + 8
         boundsBehavior: Flickable.StopAtBounds
+        interactive: true
+        flickableDirection: Flickable.VerticalFlick
         Controls.ScrollBar.vertical: GlassScrollBar { }
 
         ColumnLayout {
             id: col
             width: parent.width
-            spacing: 12
+            spacing: Theme.sp3
 
             // ---------- Conexões ----------
             RowLayout {
                 Layout.fillWidth: true
-                Text { text: "Conexões"; color: Theme.text; font.pixelSize: 17; font.weight: Font.DemiBold }
+                Text { text: "Conexões"; color: Theme.text; font.pixelSize: Theme.fsSection; font.weight: Font.DemiBold }
                 Item { Layout.fillWidth: true }
                 GlassButton { text: "+ Adicionar"; primary: true; onClicked: root.openForm("new", null) }
             }
@@ -334,8 +336,12 @@ PageBase {
                             Flickable {
                                 id: traceFlick
                                 anchors.fill: parent; anchors.margins: 8; clip: true
+                                contentWidth: width
                                 contentHeight: traceText.implicitHeight
                                 boundsBehavior: Flickable.StopAtBounds
+                                interactive: true
+                                flickableDirection: Flickable.VerticalFlick
+                                Controls.ScrollBar.vertical: GlassScrollBar { }
                                 onContentHeightChanged: contentY = Math.max(0, contentHeight - height)
                                 Text {
                                     id: traceText

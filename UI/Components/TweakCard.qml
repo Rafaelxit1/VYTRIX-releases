@@ -22,7 +22,7 @@ GlassCard {
     property bool confirming: false
     property string detailsText: ""
 
-    padding: 18
+    padding: 16
     height: col.implicitHeight + padding * 2
     Behavior on height { NumberAnimation { duration: Theme.normal; easing.type: Easing.OutCubic } }
 
@@ -46,7 +46,7 @@ GlassCard {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 18
+            spacing: 16
 
             ColumnLayout {
                 Layout.fillWidth: true
@@ -56,7 +56,7 @@ GlassCard {
                     Layout.fillWidth: true
                     text: card.title
                     wrapMode: Text.WordWrap
-                    font.pixelSize: 16
+                    font.pixelSize: Theme.fsSection
                     font.weight: Font.DemiBold
                     color: Theme.text
                 }
@@ -85,17 +85,17 @@ GlassCard {
                     Layout.fillWidth: true
                     text: card.description
                     wrapMode: Text.WordWrap
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.fsBody
                     color: Theme.textDim
                 }
 
                 Text {
                     Layout.fillWidth: true
-                    visible: card.impacts.length > 0
+                    visible: card.impacts && card.impacts.length > 0
                     text: "Impacto: " + card.impacts.map(function (i) { return card.impactNames[i] || i }).join(" · ")
-                    font.pixelSize: 11
+                    font.pixelSize: Theme.fsCaption
                     color: Theme.textDim
-                    opacity: 0.8
+                    opacity: 0.85
                 }
             }
 
@@ -112,7 +112,7 @@ GlassCard {
             visible: card.note !== ""
             text: "ℹ  " + card.note
             wrapMode: Text.WordWrap
-            font.pixelSize: 12
+            font.pixelSize: Theme.fsCaption + 1
             color: card.risk === "expert" ? Theme.danger : Theme.textDim
         }
 
@@ -121,7 +121,7 @@ GlassCard {
             Layout.fillWidth: true
             visible: card.tweakState === "drift"
             implicitHeight: driftRow.implicitHeight + 20
-            radius: 12
+            radius: Theme.radius
             color: Qt.rgba(Theme.warning.r, Theme.warning.g, Theme.warning.b, 0.14)
             border.width: 1
             border.color: Qt.rgba(Theme.warning.r, Theme.warning.g, Theme.warning.b, 0.5)
@@ -135,7 +135,7 @@ GlassCard {
                     Layout.fillWidth: true
                     text: "⚠  O Windows (ou outro programa) alterou estes valores depois de ativares."
                     wrapMode: Text.WordWrap
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.fsCaption + 1
                     color: Theme.warning
                 }
                 GlassButton { text: "Reaplicar"; primary: true; onClicked: tweaks.fixDriftId(card.tweakId) }
@@ -147,7 +147,7 @@ GlassCard {
             Layout.fillWidth: true
             visible: card.confirming
             implicitHeight: confirmCol.implicitHeight + 24
-            radius: 12
+            radius: Theme.radius
             color: Qt.rgba(Theme.danger.r, Theme.danger.g, Theme.danger.b, 0.12)
             border.width: 1
             border.color: Qt.rgba(Theme.danger.r, Theme.danger.g, Theme.danger.b, 0.5)
@@ -163,7 +163,7 @@ GlassCard {
                           ? "Esta opção reduz a segurança do Windows. Podes desligá-la a qualquer momento para repor o valor original. Queres mesmo ativar?"
                           : "O efeito deste ajuste depende do teu PC. Podes desligá-lo a qualquer momento para repor o valor original. Ativar?"
                     wrapMode: Text.WordWrap
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.fsBody
                     color: Theme.text
                 }
                 RowLayout {
@@ -184,17 +184,18 @@ GlassCard {
             visible: card.lastError !== ""
             text: "✕  " + card.lastError
             wrapMode: Text.WordWrap
-            font.pixelSize: 12
+            font.pixelSize: Theme.fsCaption + 1
             color: Theme.danger
         }
 
         // Detalhes: o que muda no registo (antes → depois)
         Text {
             text: card.open ? "Esconder detalhes ▴" : "Ver detalhes ▾"
-            font.pixelSize: 12
+            font.pixelSize: Theme.fsCaption + 1
             color: Theme.accent
             MouseArea {
                 anchors.fill: parent
+                preventStealing: false
                 cursorShape: Qt.PointingHandCursor
                 onClicked: {
                     card.open = !card.open
@@ -206,7 +207,7 @@ GlassCard {
             Layout.fillWidth: true
             visible: card.open
             implicitHeight: detailsLabel.implicitHeight + 20
-            radius: 10
+            radius: Theme.radius
             color: Theme.chip
             Text {
                 id: detailsLabel

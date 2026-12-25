@@ -15,23 +15,25 @@ GlassCard {
     property bool available: true
 
     implicitWidth: 250
-    implicitHeight: 150
+    implicitHeight: 156
     padding: 16
     hoverable: true
 
     Column {
         anchors.fill: parent
-        spacing: 7
+        spacing: 8
 
         Row {
             width: parent.width
             spacing: 8
 
             Rectangle {
-                width: 30
-                height: 30
+                width: 32
+                height: 32
                 radius: 10
-                color: Qt.rgba(root.tone.r, root.tone.g, root.tone.b, 0.15)
+                color: Qt.rgba(root.tone.r, root.tone.g, root.tone.b, 0.16)
+                border.width: 1
+                border.color: Qt.rgba(root.tone.r, root.tone.g, root.tone.b, 0.28)
                 anchors.verticalCenter: parent.verticalCenter
                 Text {
                     anchors.centerIn: parent
@@ -42,11 +44,12 @@ GlassCard {
                 }
             }
             Text {
-                width: parent.width - 42
+                width: parent.width - 44
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.title
-                font.pixelSize: 12
+                font.pixelSize: Theme.fsCaption + 1
                 font.weight: Font.DemiBold
+                font.letterSpacing: 0.3
                 color: Theme.textDim
                 elide: Text.ElideRight
             }
@@ -58,35 +61,35 @@ GlassCard {
             Text {
                 id: metricValue
                 text: root.available ? root.value : "N/D"
-                font.pixelSize: 28
+                font.pixelSize: Theme.fsMetric
                 font.weight: Font.DemiBold
                 color: root.available ? Theme.text : Theme.textDim
             }
             Text {
                 text: root.available ? root.unit : ""
                 anchors.baseline: metricValue.baseline
-                font.pixelSize: 12
+                font.pixelSize: Theme.fsCaption + 1
                 color: Theme.textDim
             }
         }
 
         Item {
             width: parent.width
-            height: 30
+            height: 32
             Sparkline {
                 anchors.fill: parent
                 samples: root.samples
                 sampleKey: root.sampleKey
                 lineColor: root.tone
-                opacity: root.available ? 0.92 : 0.18
+                opacity: root.available ? 0.95 : 0.18
             }
         }
 
         Text {
             width: parent.width
             text: root.hint
-            font.pixelSize: 11
-            color: Theme.textDim
+            font.pixelSize: Theme.fsCaption
+            color: Theme.textFaint
             elide: Text.ElideRight
         }
     }

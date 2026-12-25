@@ -15,11 +15,11 @@ ColumnLayout {
 
     Rectangle {
         Layout.alignment: Qt.AlignHCenter
-        width: 52; height: 52; radius: 26
-        color: Theme.chip
+        width: 56; height: 56; radius: 18
+        color: Theme.soft(Theme.accent, 0.14)
         border.width: 1
-        border.color: Theme.glassBorder
-        Text { anchors.centerIn: parent; text: root.icon; font.family: Theme.iconFont; font.pixelSize: 22; color: Theme.textDim }
+        border.color: Theme.soft(Theme.accent, 0.32)
+        Text { anchors.centerIn: parent; text: root.icon; font.family: Theme.iconFont; font.pixelSize: 22; color: Theme.accent }
     }
     Text {
         Layout.fillWidth: true

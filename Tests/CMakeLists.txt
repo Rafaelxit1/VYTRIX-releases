@@ -10,11 +10,32 @@ add_executable(vytrix_network_policy_tests network_policy_tests.cpp)
 target_include_directories(vytrix_network_policy_tests PRIVATE ${CMAKE_SOURCE_DIR}/Core/Network)
 add_test(NAME network_policy COMMAND vytrix_network_policy_tests)
 
+add_executable(vytrix_memory_clean_policy_tests memory_clean_policy_tests.cpp)
+target_include_directories(vytrix_memory_clean_policy_tests PRIVATE ${CMAKE_SOURCE_DIR}/Core)
+add_test(NAME memory_clean_policy COMMAND vytrix_memory_clean_policy_tests)
+
 
 
 add_executable(vytrix_game_agent_policy_tests game_agent_policy_tests.cpp)
 target_include_directories(vytrix_game_agent_policy_tests PRIVATE ${CMAKE_SOURCE_DIR}/Core/Gaming)
 add_test(NAME game_agent_policy COMMAND vytrix_game_agent_policy_tests)
+
+add_executable(vytrix_game_library_policy_tests game_library_policy_tests.cpp)
+target_include_directories(vytrix_game_library_policy_tests PRIVATE ${CMAKE_SOURCE_DIR}/Core/Gaming)
+add_test(NAME game_library_policy COMMAND vytrix_game_library_policy_tests)
+
+find_package(Qt6 6.5 COMPONENTS Core Gui)
+if(Qt6_FOUND)
+    set(CMAKE_AUTOMOC ON)
+    add_executable(vytrix_favorites_persistence_tests favorites_persistence_tests.cpp
+        ${CMAKE_SOURCE_DIR}/Core/AppSettings.cpp
+        ${CMAKE_SOURCE_DIR}/Core/AppSettings.h
+        ${CMAKE_SOURCE_DIR}/Core/Logger.cpp
+        ${CMAKE_SOURCE_DIR}/Core/Logger.h)
+    target_include_directories(vytrix_favorites_persistence_tests PRIVATE ${CMAKE_SOURCE_DIR}/Core)
+    target_link_libraries(vytrix_favorites_persistence_tests PRIVATE Qt6::Core Qt6::Gui)
+    add_test(NAME favorites_persistence COMMAND vytrix_favorites_persistence_tests)
+endif()
 
 add_executable(vytrix_service_protocol_tests service_protocol_tests.cpp)
 target_include_directories(vytrix_service_protocol_tests PRIVATE ${CMAKE_SOURCE_DIR}/Core/System)

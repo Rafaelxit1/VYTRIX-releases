@@ -34,13 +34,14 @@ AppSettings::AppSettings(QObject *parent)
     m_accent = accent.isValid() ? accent.name() : QStringLiteral("#8a3dff");
     m_glassOpacity = qBound<qreal>(0.0, m_store.value(QStringLiteral("appearance/glassOpacity"), 0.55).toReal(), 1.0);
     m_glassBlur = qBound<qreal>(0.0, m_store.value(QStringLiteral("appearance/glassBlur"), 0.7).toReal(), 1.0);
-    m_background = oneOf(s("appearance/background", m_background), kBackgrounds, QStringLiteral("orbs"));
+    m_background = oneOf(s("appearance/background", m_background), kBackgrounds, QStringLiteral("solid"));
     // Migração: a versão antiga guardava "animations" (bool). Se estava desligado, passa a "none".
     const QString defMotion = b("appearance/animations", true) ? QStringLiteral("full") : QStringLiteral("none");
     m_motion = oneOf(s("appearance/motion", defMotion), kMotions, QStringLiteral("full"));
     m_corners = oneOf(s("appearance/corners", m_corners), kCorners, QStringLiteral("normal"));
     m_density = oneOf(s("appearance/density", m_density), kDensities, QStringLiteral("comfortable"));
     m_acrylic = b("appearance/acrylic", true);
+    m_ambientBackground = b("appearance/ambientBackground", true);
     m_closeToTray = b("general/closeToTray", true);
     m_introAnimation = b("appearance/introAnimation", true);
     m_startWithWindows = b("general/startWithWindows", false);
@@ -51,6 +52,21 @@ AppSettings::AppSettings(QObject *parent)
     m_confirmRisky = b("security/confirmRisky", true);
     m_onlyErrors = b("notifications/onlyErrors", false);
     m_toastSeconds = qBound(2, m_store.value(QStringLiteral("notifications/toastSeconds"), 5).toInt(), 15);
+    m_favoriteGameIds = m_store.value(QStringLiteral("games/favorites")).toStringList();
+}
+
+bool AppSettings::isFavoriteGame(const QString &gameId) const
+{
+    return !gameId.isEmpty() && m_favoriteGameIds.contains(gameId);
+}
+
+void AppSettings::toggleFavoriteGame(const QString &gameId)
+{
+    if (gameId.isEmpty()) return;
+    if (m_favoriteGameIds.contains(gameId)) m_favoriteGameIds.removeAll(gameId);
+    else m_favoriteGameIds.append(gameId);
+    m_store.setValue(QStringLiteral("games/favorites"), m_favoriteGameIds);
+    emit favoriteGameIdsChanged();
 }
 
 QString AppSettings::dataFolder() const
@@ -76,11 +92,12 @@ void AppSettings::resetAppearance()
     setAccentColor(QStringLiteral("#8a3dff"));
     setGlassOpacity(0.55);
     setGlassBlur(0.7);
-    setBackground(QStringLiteral("orbs"));
+    setBackground(QStringLiteral("solid"));
     setMotion(QStringLiteral("full"));
     setCorners(QStringLiteral("normal"));
     setDensity(QStringLiteral("comfortable"));
     setAcrylic(true);
+    setAmbientBackground(true);
     setLiteMode(false);
 }
 
@@ -112,6 +129,7 @@ void AppSettings::applyAutostart() const
 
 VX_SETTER(bool, DarkMode, m_darkMode, "appearance/dark", darkModeChanged)
 VX_SETTER(bool, Acrylic, m_acrylic, "appearance/acrylic", acrylicChanged)
+VX_SETTER(bool, AmbientBackground, m_ambientBackground, "appearance/ambientBackground", ambientBackgroundChanged)
 VX_SETTER(bool, CloseToTray, m_closeToTray, "general/closeToTray", closeToTrayChanged)
 VX_SETTER(bool, IntroAnimation, m_introAnimation, "appearance/introAnimation", introAnimationChanged)
 VX_SETTER(bool, SafeMode, m_safeMode, "security/safeMode", safeModeChanged)

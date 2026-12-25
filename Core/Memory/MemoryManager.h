@@ -2,12 +2,14 @@
 
 #include <QFutureWatcher>
 #include <QObject>
+#include <QSettings>
+#include <QStringList>
 #include <QTimer>
 #include <QVariantList>
 #include <QVariantMap>
 
-// RAM Cleaner (spec 01 §4): mede memória e processos reais e fecha aplicações SÓ por pedido
-// confirmado (WM_CLOSE). Nunca usa EmptyWorkingSet em massa nem TerminateProcess.
+// RAM: mede memória e processos reais. Fecha aplicações só por pedido confirmado (WM_CLOSE).
+// A limpeza apara working sets de processos de utilizador elegíveis; nunca termina processos.
 class MemoryManager final : public QObject
 {
     Q_OBJECT
@@ -28,6 +30,15 @@ class MemoryManager final : public QObject
     Q_PROPERTY(QString lastAction READ lastAction NOTIFY lastActionChanged)
     Q_PROPERTY(QVariantList processes READ processes NOTIFY changed)
     Q_PROPERTY(QVariantList history READ history NOTIFY changed)
+    Q_PROPERTY(QString lastCleanedAt READ lastCleanedAt NOTIFY cleanChanged)
+    Q_PROPERTY(QString lastCleanedLabel READ lastCleanedLabel NOTIFY cleanChanged)
+    Q_PROPERTY(double lastFreedMb READ lastFreedMb NOTIFY cleanChanged)
+    Q_PROPERTY(QString lastFreedText READ lastFreedText NOTIFY cleanChanged)
+    Q_PROPERTY(bool autoCleanEnabled READ autoCleanEnabled WRITE setAutoCleanEnabled NOTIFY routineChanged)
+    Q_PROPERTY(QString autoCleanTrigger READ autoCleanTrigger WRITE setAutoCleanTrigger NOTIFY routineChanged)
+    Q_PROPERTY(int autoCleanIntervalMinutes READ autoCleanIntervalMinutes WRITE setAutoCleanIntervalMinutes NOTIFY routineChanged)
+    Q_PROPERTY(QStringList exclusions READ exclusions NOTIFY exclusionsChanged)
+    Q_PROPERTY(bool isAdmin READ isAdmin CONSTANT)
 
 public:
     explicit MemoryManager(QObject *parent = nullptr);
@@ -51,32 +62,63 @@ public:
     QString lastAction() const { return m_lastAction; }
     QVariantList processes() const { return m_processes; }
     QVariantList history() const { return m_history; }
+    QString lastCleanedAt() const { return m_lastCleanedAt; }
+    QString lastCleanedLabel() const;
+    double lastFreedMb() const { return m_lastFreedMb; }
+    QString lastFreedText() const;
+    bool autoCleanEnabled() const { return m_autoCleanEnabled; }
+    void setAutoCleanEnabled(bool on);
+    QString autoCleanTrigger() const { return m_autoCleanTrigger; }
+    void setAutoCleanTrigger(const QString &trigger);
+    int autoCleanIntervalMinutes() const { return m_autoCleanIntervalMinutes; }
+    void setAutoCleanIntervalMinutes(int minutes);
+    QStringList exclusions() const { return m_exclusions; }
+    bool isAdmin() const;
 
-    // Atualiza as medições (assíncrono).
     Q_INVOKABLE void refresh();
-    // Pede o encerramento normal (WM_CLOSE) às instâncias do grupo (nome + caminho completo) que
-    // o utilizador viu, depois de revalidar PID, hora de criação e caminho. Nunca força o fecho.
     Q_INVOKABLE void closeGroup(const QString &groupId);
-    // Apaga só a cache/ficheiros temporários do próprio VYTRIX.
     Q_INVOKABLE void cleanOwnTemp();
+    // Apara working sets de processos de utilizador elegíveis. Nunca fecha nem termina aplicações.
+    Q_INVOKABLE void cleanRam();
+    Q_INVOKABLE bool addExclusion(const QString &value);
+    Q_INVOKABLE bool removeExclusion(const QString &value);
+    void notifyGamesRunning(int count);
 
 signals:
     void activeChanged();
     void busyChanged();
     void changed();
     void lastActionChanged();
+    void cleanChanged();
+    void routineChanged();
+    void exclusionsChanged();
     void operationFinished(bool success, const QString &title, const QString &message);
 
 private:
     void setBusy(bool b);
     void setLastAction(const QString &s);
+    void loadSettings();
+    void saveSettings() const;
+    void maybeAutoClean();
+    void applyCleanResult(const QVariantMap &result);
 
     bool m_active = false, m_busy = false, m_hasData = false;
     double m_total = 0, m_avail = 0, m_commitUsed = 0, m_commitLimit = 0;
     int m_pressureLevel = 0;
     QString m_pressureText, m_updatedAt, m_lastAction;
     QVariantList m_processes, m_history;
+    QString m_lastCleanedAt;
+    double m_lastFreedMb = 0;
+    bool m_autoCleanEnabled = false;
+    QString m_autoCleanTrigger = QStringLiteral("threshold");
+    int m_autoCleanIntervalMinutes = 60;
+    QStringList m_exclusions;
+    int m_runningGames = 0;
+    qint64 m_lastCleanMs = 0;
     QTimer m_timer;
+    QTimer m_routineTimer;
     QFutureWatcher<QVariantMap> m_scanWatcher;
     QFutureWatcher<QVariantMap> m_closeWatcher;
+    QFutureWatcher<QVariantMap> m_cleanWatcher;
+    QSettings m_store;
 };

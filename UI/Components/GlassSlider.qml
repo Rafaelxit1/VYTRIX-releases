@@ -14,9 +14,11 @@ Item {
         id: track
         anchors.verticalCenter: parent.verticalCenter
         width: parent.width
-        height: 6
-        radius: 3
+        height: 7
+        radius: 4
         color: Theme.chip
+        border.width: 1
+        border.color: Theme.glassBorder
 
         Rectangle {
             width: knob.x + knob.width / 2

@@ -13,12 +13,16 @@ Item {
     default property alias content: body.data
     property alias headerActions: headerRow.data
 
-    onVisibleChanged: if (visible) enter.restart()
+    onVisibleChanged: if (visible)
+        enter.restart()
 
     Item {
         id: slide
         anchors.fill: parent
-        transform: Translate { id: shift; y: 0 }
+        transform: Translate {
+            id: shift
+            y: 0
+        }
 
         RowLayout {
             id: header
@@ -28,21 +32,22 @@ Item {
 
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 4
+                spacing: 5
 
                 Text {
                     visible: root.eyebrow !== ""
                     text: root.eyebrow.toUpperCase()
                     font.pixelSize: Theme.fsEyebrow
                     font.weight: Font.Bold
-                    font.letterSpacing: 1.5
-                    color: Theme.accent
+                    font.letterSpacing: 0.6
+                    color: Theme.textDim
                 }
                 Text {
                     Layout.fillWidth: true
                     text: root.title
                     font.pixelSize: Theme.fsTitle
                     font.weight: Font.DemiBold
+                    font.letterSpacing: 0
                     color: Theme.text
                     elide: Text.ElideRight
                     maximumLineCount: 1
@@ -52,7 +57,7 @@ Item {
                     visible: text !== ""
                     text: root.subtitle
                     font.pixelSize: Theme.fsBody
-                    lineHeight: 1.15
+                    lineHeight: 1.2
                     color: Theme.textDim
                     wrapMode: Text.WordWrap
                     maximumLineCount: 2
@@ -63,13 +68,24 @@ Item {
                 id: headerRow
                 spacing: Theme.sp2
                 Layout.alignment: Qt.AlignTop | Qt.AlignRight
+                Layout.topMargin: 4
             }
+        }
+
+        Rectangle {
+            id: headerRule
+            anchors.top: header.bottom
+            anchors.topMargin: Theme.sp4
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: 1
+            color: Theme.divider
         }
 
         Item {
             id: body
-            anchors.top: header.bottom
-            anchors.topMargin: Theme.sp6
+            anchors.top: headerRule.bottom
+            anchors.topMargin: Theme.sp5
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
@@ -78,7 +94,21 @@ Item {
 
     ParallelAnimation {
         id: enter
-        NumberAnimation { target: slide; property: "opacity"; from: 0; to: 1; duration: Theme.normal; easing.type: Theme.easeOut }
-        NumberAnimation { target: shift; property: "y"; from: 12; to: 0; duration: Theme.normal; easing.type: Theme.easeOut }
+        NumberAnimation {
+            target: slide
+            property: "opacity"
+            from: 0
+            to: 1
+            duration: Theme.normal
+            easing.type: Theme.easeOut
+        }
+        NumberAnimation {
+            target: shift
+            property: "y"
+            from: 10
+            to: 0
+            duration: Theme.normal
+            easing.type: Theme.easeOut
+        }
     }
 }

@@ -11,52 +11,57 @@ Item {
     property bool expanded: true
     signal clicked()
 
-    implicitHeight: 48
+    implicitHeight: 46
+    scale: mouse.pressed ? 0.98 : 1
+    Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.OutCubic } }
 
     Rectangle {
         anchors.fill: parent
-        radius: 14
-        color: root.selected ? Theme.soft(Theme.accent, Theme.dark ? 0.20 : 0.16)
+        radius: Theme.radiusMd
+        color: root.selected ? Theme.soft(Theme.accent, Theme.dark ? 0.24 : 0.16)
              : mouse.containsMouse ? Theme.chip
              : "transparent"
-        border.width: root.selected ? 1 : 0
-        border.color: Theme.soft(Theme.accent, 0.5)
+        border.width: (root.selected || mouse.containsMouse) ? 1 : 0
+        border.color: root.selected ? Theme.soft(Theme.accent, 0.55) : Theme.glassBorderHot
 
         Behavior on color { ColorAnimation { duration: Theme.fast } }
+        Behavior on border.color { ColorAnimation { duration: Theme.fast } }
     }
 
     // Indicador de seleção
     Rectangle {
         width: 3
-        height: root.selected ? 22 : 0
+        height: root.selected ? 20 : 0
         radius: 2
         anchors.left: parent.left
-        anchors.leftMargin: 2
+        anchors.leftMargin: 4
         anchors.verticalCenter: parent.verticalCenter
         color: Theme.accent
-        Behavior on height { NumberAnimation { duration: Theme.normal; easing.type: Easing.OutCubic } }
+        Behavior on height { NumberAnimation { duration: Theme.normal; easing.type: Theme.easeOut } }
     }
 
     Text {
         id: glyph
-        width: 48
+        width: 46
         height: parent.height
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
         text: root.icon
         font.family: Theme.iconFont
-        font.pixelSize: 18
-        color: root.selected ? Theme.accent : Theme.text
+        font.pixelSize: 17
+        color: root.selected ? Theme.accent : (mouse.containsMouse ? Theme.text : Theme.textDim)
+        Behavior on color { ColorAnimation { duration: Theme.fast } }
     }
 
     Text {
         anchors.left: glyph.right
         anchors.right: parent.right
+        anchors.rightMargin: 8
         anchors.verticalCenter: parent.verticalCenter
         text: root.label
         elide: Text.ElideRight
         font.pixelSize: Theme.fsLabel
-        font.weight: root.selected ? Font.DemiBold : Font.Normal
+        font.weight: root.selected ? Font.DemiBold : Font.Medium
         color: root.selected ? Theme.text : Theme.textDim
         opacity: root.expanded ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Theme.fast } }
@@ -73,6 +78,7 @@ Item {
         id: mouse
         anchors.fill: parent
         hoverEnabled: true
+        preventStealing: false
         cursorShape: Qt.PointingHandCursor
         onClicked: root.clicked()
     }

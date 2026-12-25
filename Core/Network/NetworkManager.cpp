@@ -2,6 +2,7 @@
 
 #include "System/Elevation.h"
 #include "NetworkPolicy.h"
+#include "GameTrafficPolicy.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -1178,7 +1179,8 @@ bool NetworkManager::loadState()
         m_state = QJsonObject{{QStringLiteral("schema"), 1},
                               {QStringLiteral("dnsSnapshots"), QJsonObject{}},
                               {QStringLiteral("adapterSnapshots"), QJsonObject{}},
-                              {QStringLiteral("tcpSnapshots"), QJsonObject{}}};
+                              {QStringLiteral("tcpSnapshots"), QJsonObject{}},
+                              {QStringLiteral("qosSnapshots"), QJsonObject{}}};
         QString error;
         if (!saveState(&error)) {
             m_stateError = error;
@@ -1199,7 +1201,7 @@ bool NetworkManager::loadState()
                            .arg(parseError.errorString());
         return false;
     }
-    const QJsonObject root = document.object();
+    QJsonObject root = document.object();
     const bool validSections = root.value(QStringLiteral("dnsSnapshots")).isObject() &&
                                root.value(QStringLiteral("adapterSnapshots")).isObject() &&
                                root.value(QStringLiteral("tcpSnapshots")).isObject();
@@ -1207,7 +1209,13 @@ bool NetworkManager::loadState()
         m_stateError = QStringLiteral("O ficheiro de estado de rede não contém todas as secções de snapshots. As alterações ficam bloqueadas.");
         return false;
     }
+    if (!root.value(QStringLiteral("qosSnapshots")).isObject())
+        root.insert(QStringLiteral("qosSnapshots"), QJsonObject{});
     m_state = root;
+    m_gameTrafficPriority = m_state.value(QStringLiteral("qosSnapshots")).toObject()
+                                .value(QStringLiteral("enabled")).toBool();
+    if (m_gameTrafficPriority)
+        m_gameTrafficStatus = QStringLiteral("Prioridade local de jogo ativa");
     m_stateReady = true;
     m_stateError.clear();
     return true;
@@ -2047,7 +2055,8 @@ bool NetworkManager::restoreAllManagedChanges(QString *error)
     const QJsonObject dns = m_state.value(QStringLiteral("dnsSnapshots")).toObject();
     const QJsonObject adapters = m_state.value(QStringLiteral("adapterSnapshots")).toObject();
     const QJsonObject tcp = m_state.value(QStringLiteral("tcpSnapshots")).toObject();
-    if (dns.isEmpty() && adapters.isEmpty() && tcp.isEmpty()) return true;
+    const QJsonObject qos = m_state.value(QStringLiteral("qosSnapshots")).toObject();
+    if (dns.isEmpty() && adapters.isEmpty() && tcp.isEmpty() && qos.isEmpty()) return true;
     if (!isAdmin()) { if (error) *error = QStringLiteral("É necessário executar a preparação de desinstalação com permissões de administrador para restaurar a rede."); return false; }
     QStringList failures;
     for (const QString &id : dns.keys()) {
@@ -2059,6 +2068,268 @@ bool NetworkManager::restoreAllManagedChanges(QString *error)
     for (const QString &name : tcp.keys()) {
         if (!restoreTcpSettings(name)) failures << QStringLiteral("TCP %1: restauro falhou").arg(name);
     }
+    if (!qos.isEmpty() && !restoreGameTrafficPriority())
+        failures << QStringLiteral("Prioridade de jogo: restauro falhou");
     if (!failures.isEmpty()) { if (error) *error = failures.join(QStringLiteral("\n")); return false; }
     return true;
+}
+
+QStringList NetworkManager::desiredGameExecutables() const
+{
+    QStringList out;
+    auto add = [&](const QString &name) {
+        if (!vytrix::network::shouldPrioritizeGameProcess(name.toStdString())) return;
+        for (const QString &existing : out)
+            if (existing.compare(name, Qt::CaseInsensitive) == 0) return;
+        out << name;
+    };
+    for (const auto &exe : vytrix::network::builtinGameExecutables())
+        add(QString::fromStdString(exe));
+    for (const QString &exe : m_gameTrafficTargets)
+        add(exe);
+    return out;
+}
+
+#ifdef _WIN32
+namespace {
+
+constexpr wchar_t kQosRoot[] = L"SOFTWARE\\Policies\\Microsoft\\Windows\\QoS";
+constexpr wchar_t kMmProfile[] = L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile";
+
+bool writeRegSz(HKEY key, const wchar_t *name, const QString &value)
+{
+    const std::wstring wide = value.toStdWString();
+    return RegSetValueExW(key, name, 0, REG_SZ,
+                          reinterpret_cast<const BYTE *>(wide.c_str()),
+                          static_cast<DWORD>((wide.size() + 1) * sizeof(wchar_t))) == ERROR_SUCCESS;
+}
+
+QJsonObject readDwordSnapshot(HKEY root, const wchar_t *path, const wchar_t *name)
+{
+    QJsonObject snap{{QStringLiteral("existed"), false}};
+    HKEY key = nullptr;
+    if (RegOpenKeyExW(root, path, 0, KEY_QUERY_VALUE, &key) != ERROR_SUCCESS) return snap;
+    DWORD type = 0, value = 0, size = sizeof(value);
+    if (RegQueryValueExW(key, name, nullptr, &type, reinterpret_cast<LPBYTE>(&value), &size) == ERROR_SUCCESS
+        && type == REG_DWORD) {
+        snap.insert(QStringLiteral("existed"), true);
+        snap.insert(QStringLiteral("value"), static_cast<int>(value));
+    }
+    RegCloseKey(key);
+    return snap;
+}
+
+bool writeDword(HKEY root, const wchar_t *path, const wchar_t *name, DWORD value)
+{
+    HKEY key = nullptr;
+    DWORD disp = 0;
+    if (RegCreateKeyExW(root, path, 0, nullptr, 0, KEY_SET_VALUE, nullptr, &key, &disp) != ERROR_SUCCESS)
+        return false;
+    const LONG r = RegSetValueExW(key, name, 0, REG_DWORD, reinterpret_cast<const BYTE *>(&value), sizeof(value));
+    RegCloseKey(key);
+    return r == ERROR_SUCCESS;
+}
+
+bool restoreDword(HKEY root, const wchar_t *path, const wchar_t *name, const QJsonObject &snap)
+{
+    HKEY key = nullptr;
+    if (RegOpenKeyExW(root, path, 0, KEY_SET_VALUE, &key) != ERROR_SUCCESS)
+        return !snap.value(QStringLiteral("existed")).toBool();
+    bool ok = true;
+    if (snap.value(QStringLiteral("existed")).toBool()) {
+        const DWORD value = static_cast<DWORD>(snap.value(QStringLiteral("value")).toInt());
+        ok = RegSetValueExW(key, name, 0, REG_DWORD, reinterpret_cast<const BYTE *>(&value), sizeof(value)) == ERROR_SUCCESS;
+    } else {
+        const LONG r = RegDeleteValueW(key, name);
+        ok = r == ERROR_SUCCESS || r == ERROR_FILE_NOT_FOUND;
+    }
+    RegCloseKey(key);
+    return ok;
+}
+
+bool writeQosPolicy(const QString &exeName)
+{
+    const QString policy = QString::fromStdString(vytrix::network::qosPolicyName(exeName.toStdString()));
+    const QString path = QStringLiteral("SOFTWARE\\Policies\\Microsoft\\Windows\\QoS\\") + policy;
+    HKEY key = nullptr;
+    DWORD disp = 0;
+    if (RegCreateKeyExW(HKEY_LOCAL_MACHINE, reinterpret_cast<LPCWSTR>(path.utf16()), 0, nullptr, 0,
+                        KEY_SET_VALUE, nullptr, &key, &disp) != ERROR_SUCCESS)
+        return false;
+    const bool ok = writeRegSz(key, L"Version", QStringLiteral("1.0"))
+        && writeRegSz(key, L"Application Name", exeName)
+        && writeRegSz(key, L"Protocol", QStringLiteral("*"))
+        && writeRegSz(key, L"Local Port", QStringLiteral("*"))
+        && writeRegSz(key, L"Local IP", QStringLiteral("*"))
+        && writeRegSz(key, L"Local IP Prefix Length", QStringLiteral("*"))
+        && writeRegSz(key, L"Remote Port", QStringLiteral("*"))
+        && writeRegSz(key, L"Remote IP", QStringLiteral("*"))
+        && writeRegSz(key, L"Remote IP Prefix Length", QStringLiteral("*"))
+        && writeRegSz(key, L"DSCP Value", QString::number(vytrix::network::kGameDscpEf))
+        && writeRegSz(key, L"Throttle Rate", QStringLiteral("-1"));
+    RegCloseKey(key);
+    return ok;
+}
+
+bool deleteVytrixQosPolicies()
+{
+    HKEY root = nullptr;
+    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, kQosRoot, 0, KEY_READ | KEY_WRITE, &root) != ERROR_SUCCESS)
+        return GetLastError() == ERROR_FILE_NOT_FOUND;
+    QStringList names;
+    for (DWORD i = 0;; ++i) {
+        wchar_t name[256]{};
+        DWORD len = static_cast<DWORD>(std::size(name));
+        const LONG r = RegEnumKeyExW(root, i, name, &len, nullptr, nullptr, nullptr, nullptr);
+        if (r == ERROR_NO_MORE_ITEMS) break;
+        if (r != ERROR_SUCCESS) continue;
+        const QString keyName = QString::fromWCharArray(name, static_cast<int>(len));
+        if (keyName.startsWith(QStringLiteral("VYTRIX-Game-"))) names << keyName;
+    }
+    bool ok = true;
+    for (const QString &name : names) {
+        const LONG r = RegDeleteTreeW(root, reinterpret_cast<LPCWSTR>(name.utf16()));
+        if (r != ERROR_SUCCESS && r != ERROR_FILE_NOT_FOUND) ok = false;
+    }
+    RegCloseKey(root);
+    return ok;
+}
+
+} // namespace
+#endif
+
+bool NetworkManager::applyGameTrafficPolicies(QString *error)
+{
+#ifdef _WIN32
+    QJsonObject snap = m_state.value(QStringLiteral("qosSnapshots")).toObject();
+    if (!snap.contains(QStringLiteral("networkThrottling"))) {
+        snap.insert(QStringLiteral("networkThrottling"),
+                    readDwordSnapshot(HKEY_LOCAL_MACHINE, kMmProfile, L"NetworkThrottlingIndex"));
+        snap.insert(QStringLiteral("systemResponsiveness"),
+                    readDwordSnapshot(HKEY_LOCAL_MACHINE, kMmProfile, L"SystemResponsiveness"));
+    }
+    if (!deleteVytrixQosPolicies()) {
+        if (error) *error = QStringLiteral("Não foi possível actualizar as políticas QoS anteriores.");
+        return false;
+    }
+    const QStringList targets = desiredGameExecutables();
+    for (const QString &exe : targets) {
+        if (!writeQosPolicy(exe)) {
+            if (error) *error = QStringLiteral("Não foi possível criar a política QoS para %1.").arg(exe);
+            return false;
+        }
+    }
+    // Remove o estrangulamento multimédia do Windows; não marca browsers nem streaming.
+    if (!writeDword(HKEY_LOCAL_MACHINE, kMmProfile, L"NetworkThrottlingIndex", 0xFFFFFFFFu)
+        || !writeDword(HKEY_LOCAL_MACHINE, kMmProfile, L"SystemResponsiveness", 0)) {
+        if (error) *error = QStringLiteral("Não foi possível ajustar o perfil multimédia do Windows.");
+        return false;
+    }
+    snap.insert(QStringLiteral("enabled"), true);
+    QJsonArray applied;
+    for (const QString &exe : targets) applied.append(exe);
+    snap.insert(QStringLiteral("targets"), applied);
+    m_state.insert(QStringLiteral("qosSnapshots"), snap);
+    QString saveError;
+    if (!saveState(&saveError)) {
+        if (error) *error = saveError;
+        return false;
+    }
+    m_gameTrafficTargets = targets;
+    return true;
+#else
+    if (error) *error = QStringLiteral("A prioridade de tráfego só está disponível no Windows.");
+    return false;
+#endif
+}
+
+bool NetworkManager::removeGameTrafficPolicies(QString *error)
+{
+#ifdef _WIN32
+    const QJsonObject snap = m_state.value(QStringLiteral("qosSnapshots")).toObject();
+    if (!deleteVytrixQosPolicies()) {
+        if (error) *error = QStringLiteral("Não foi possível remover as políticas QoS do VYTRIX.");
+        return false;
+    }
+    if (snap.contains(QStringLiteral("networkThrottling"))
+        && !restoreDword(HKEY_LOCAL_MACHINE, kMmProfile, L"NetworkThrottlingIndex",
+                         snap.value(QStringLiteral("networkThrottling")).toObject())) {
+        if (error) *error = QStringLiteral("Não foi possível repor NetworkThrottlingIndex.");
+        return false;
+    }
+    if (snap.contains(QStringLiteral("systemResponsiveness"))
+        && !restoreDword(HKEY_LOCAL_MACHINE, kMmProfile, L"SystemResponsiveness",
+                         snap.value(QStringLiteral("systemResponsiveness")).toObject())) {
+        if (error) *error = QStringLiteral("Não foi possível repor SystemResponsiveness.");
+        return false;
+    }
+    m_state.insert(QStringLiteral("qosSnapshots"), QJsonObject{});
+    QString saveError;
+    if (!saveState(&saveError)) {
+        if (error) *error = saveError;
+        return false;
+    }
+    return true;
+#else
+    if (error) *error = QStringLiteral("O restauro da prioridade de tráfego só está disponível no Windows.");
+    return false;
+#endif
+}
+
+bool NetworkManager::setGameTrafficPriority(bool enabled)
+{
+    if (!ensureStateReady(QStringLiteral("Prioridade de jogo"))) return false;
+    if (!isAdmin()) {
+        emit operationFinished(false, QStringLiteral("Prioridade de jogo"),
+            QStringLiteral("É necessário reiniciar o VYTRIX como administrador para alterar a prioridade de tráfego."));
+        return false;
+    }
+    QString error;
+    if (enabled) {
+        if (!applyGameTrafficPolicies(&error)) {
+            emit operationFinished(false, QStringLiteral("Prioridade de jogo"), error);
+            return false;
+        }
+        m_gameTrafficPriority = true;
+        m_gameTrafficStatus = QStringLiteral("QoS local ativo para o Fortnite e jogos em execução. Netflix e browsers ficam sem marcação.");
+        emit gameTrafficChanged();
+        emit operationFinished(true, QStringLiteral("Prioridade de jogo"), m_gameTrafficStatus);
+        return true;
+    }
+    return restoreGameTrafficPriority();
+}
+
+bool NetworkManager::restoreGameTrafficPriority()
+{
+    if (!ensureStateReady(QStringLiteral("Prioridade de jogo"))) return false;
+    if (!isAdmin()) {
+        emit operationFinished(false, QStringLiteral("Prioridade de jogo"),
+            QStringLiteral("É necessário reiniciar o VYTRIX como administrador para repor a prioridade de tráfego."));
+        return false;
+    }
+    QString error;
+    if (!removeGameTrafficPolicies(&error)) {
+        emit operationFinished(false, QStringLiteral("Prioridade de jogo"), error);
+        return false;
+    }
+    m_gameTrafficPriority = false;
+    m_gameTrafficStatus = QStringLiteral("Prioridade de jogo desligada. As políticas QoS do VYTRIX foram removidas.");
+    emit gameTrafficChanged();
+    emit operationFinished(true, QStringLiteral("Prioridade de jogo"), m_gameTrafficStatus);
+    return true;
+}
+
+void NetworkManager::syncGameTrafficTargets(const QStringList &imageNames)
+{
+    m_gameTrafficTargets = imageNames;
+    if (!m_gameTrafficPriority || !m_stateReady || !isAdmin()) {
+        emit gameTrafficChanged();
+        return;
+    }
+    QString error;
+    if (!applyGameTrafficPolicies(&error))
+        m_gameTrafficStatus = error;
+    else
+        m_gameTrafficStatus = QStringLiteral("QoS local ativo para o Fortnite e jogos em execução. Netflix e browsers ficam sem marcação.");
+    emit gameTrafficChanged();
 }

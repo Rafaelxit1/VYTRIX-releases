@@ -76,6 +76,8 @@ private:
     void setProgress(double value, const QString &text);
 
     void onReleasesReply(QNetworkReply *reply);
+    void probeRepositoryAccess();
+    void onRepoProbeReply(QNetworkReply *reply);
     void fetchManifest();
     void onManifestReply(QNetworkReply *reply);
 
@@ -90,6 +92,7 @@ private:
 
     QNetworkRequest makeRequest(const QUrl &url, bool json) const;
     QUrl apiUrl() const;
+    QUrl repoApiUrl() const;
 
     QNetworkAccessManager m_network;
     QPointer<QNetworkReply> m_reply;
