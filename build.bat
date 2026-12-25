@@ -101,6 +101,7 @@ cmake --build "%BUILD_DIR%" --config %CONFIG% --parallel
 if errorlevel 1 goto :fail_build
 
 rem Executar as suites portaveis antes de empacotar a aplicacao.
+set "PATH=%QT_PREFIX%\bin;%PATH%"
 ctest --test-dir "%BUILD_DIR%" -C %CONFIG% --output-on-failure
 if errorlevel 1 goto :fail_build
 
