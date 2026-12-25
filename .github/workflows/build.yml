@@ -1,0 +1,69 @@
+name: Build
+
+# Compila e testa em Windows a cada push. NÃO publica nenhuma Release.
+# O pacote gerado fica disponível como "artifact" do run, para testar.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versão do projeto
+        shell: bash
+        run: echo "VERSION=$(grep -oP 'project\(VYTRIX VERSION \K[0-9.]+' CMakeLists.txt)" >> "$GITHUB_ENV"
+
+      - name: Qt 6
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.8.1"
+          arch: win64_msvc2022_64
+          cache: true
+
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Compilar
+        shell: cmd
+        run: |
+          cmake -S . -B Build -G Ninja -DCMAKE_BUILD_TYPE=Release -DVYTRIX_BUILD_TESTS=ON
+          cmake --build Build --config Release
+
+      - name: Testes
+        shell: cmd
+        run: ctest --test-dir Build --output-on-failure
+
+      - name: Organizar a distribuição
+        shell: pwsh
+        run: |
+          $dist = "Dist/VYTRIX"
+          New-Item -ItemType Directory -Force $dist | Out-Null
+          foreach ($f in "VYTRIX.exe","VytrixService.exe","VytrixRecovery.exe","VYTRIXUpdater.exe") {
+            Copy-Item "Build/$f" $dist
+          }
+          if (Test-Path Assets) { Copy-Item Assets "$dist/Assets" -Recurse }
+          windeployqt --release --compiler-runtime --no-translations --qmldir UI "$dist/VYTRIX.exe"
+          $sql = Join-Path $env:QT_ROOT_DIR "plugins/sqldrivers/qsqlite.dll"
+          if (Test-Path $sql) { New-Item -ItemType Directory -Force "$dist/sqldrivers" | Out-Null; Copy-Item $sql "$dist/sqldrivers" }
+
+      - name: Gerar pacote e manifesto
+        shell: bash
+        run: |
+          git log -1 --pretty=%B > notes.md
+          python Tools/make_release_package.py --dist Dist/VYTRIX --version "$VERSION" --out Dist/Release --notes-file notes.md
+          cat Dist/Release/release-manifest.json
+
+      - name: Guardar o pacote
+        uses: actions/upload-artifact@v4
+        with:
+          name: VYTRIX-win-x64
+          path: Dist/Release/
+          retention-days: 7

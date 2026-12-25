@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "riot-vanguard",
+      "name": "Riot Vanguard",
+      "publisher": "Riot Games",
+      "note": "Os requisitos de arranque seguro e segurança do Windows podem variar por jogo, versão e configuração. Confirma sempre a documentação oficial antes de alterar opções de segurança.",
+      "url": "https://support-valorant.riotgames.com/"
+    },
+    {
+      "id": "easy-anti-cheat",
+      "name": "Easy Anti-Cheat",
+      "publisher": "Epic Games",
+      "note": "A compatibilidade depende do jogo e da versão do anti-cheat. Não desligues VBS, HVCI, Secure Boot ou TPM com base numa recomendação genérica.",
+      "url": "https://www.easy.ac/"
+    },
+    {
+      "id": "battleye",
+      "name": "BattlEye",
+      "publisher": "BattlEye",
+      "note": "Os requisitos podem variar por título e actualização. Consulta o suporte oficial do jogo antes de alterar opções de arranque ou segurança.",
+      "url": "https://www.battleye.com/"
+    },
+    {
+      "id": "faceit-ac",
+      "name": "FACEIT Anti-Cheat",
+      "publisher": "FACEIT",
+      "note": "A FACEIT pode impor requisitos próprios de segurança e integridade. Não desactives protecções do Windows para contornar verificações.",
+      "url": "https://support.faceit.com/"
+    },
+    {
+      "id": "ricochet",
+      "name": "RICOCHET Anti-Cheat",
+      "publisher": "Activision",
+      "note": "Os requisitos são específicos de Call of Duty e podem mudar. Confirma a documentação de suporte antes de alterar configurações do sistema.",
+      "url": "https://support.activision.com/"
+    }
+  ]
+}

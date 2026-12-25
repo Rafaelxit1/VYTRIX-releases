@@ -1,0 +1,5 @@
+Build/
+Dist/
+*.user
+*.pyc
+__pycache__/
